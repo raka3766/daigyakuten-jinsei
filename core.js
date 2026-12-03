@@ -352,6 +352,10 @@ function endTurn() {
   if (G.round !== before && (G.round - 1) % 3 === 0 && G.players.some(p => !p.finished)) {
     G.phase = 'ev'; G.soc = true; G.queue.push(tagN(JD.evSociety(H, 8), null)); return nextNode();
   }
+  // パーティーモード：決まった周に「全員が同時に選ぶ」できごと
+  if (G.round !== before && G.cfg.len === 'party' && JD.party && JD.party.voteFor && G.players.filter(p => !p.finished).length > 1) {
+    const v = JD.party.voteFor(G.round, H); if (v) { G.phase = 'ev'; G.soc = true; G.queue.push(tagN(v, null)); return nextNode(); }
+  }
   startTurn();
 }
 
@@ -365,6 +369,12 @@ function nextNode() {
   prepNode(n);
   n.eid = G.eidN = (G.eidN || 0) + 1;   // 予想などの操作は、このイベント番号で受けつける
   G.node = n; G.preds = {};
+  if (n.vote) {   // 全員が同時に選ぶ（D05）：予想と同じしくみで集めて、そろったら一斉に公開
+    n.np = 'predict'; n.predictors = G.players.filter(p => !p.finished).map(p => p.id);
+    const shared = G.players.filter(x => (x.host || x.local) && !x.finished).length, ms = 16000 + 4000 * Math.max(0, shared - 1);
+    n.deadline = Date.now() + ms; clearTimeout(G.predT); G.predT = later(() => endPredict(n), ms); cpuPredict(n);
+    bump(); UI.render(); return;
+  }
   if (n.choice) { n.np = 'choose'; }
   else if (n.out) {
     const many = n.out.filter(o => o.p > 0).length > 1;
@@ -411,8 +421,9 @@ function predictorsFor(n) {
 function cpuPredict(n) {
   G.players.filter(p => p.cpu && n.predictors.includes(p.id)).forEach((p, k) => later(() => {
     if (G.node !== n || n.np !== 'predict') return;
-    // CPUは確率どおりに選ぶ
-    let r = rnd() * 100, i = 0; for (; i < n.out.length - 1; i++) { r -= n.out[i].p; if (r < 0) break; }
+    // CPUは確率どおりに選ぶ（同時に選ぶイベントは、その人に合う選択の重み w(p)）
+    const ws = n.out.map(o => n.vote ? (typeof o.w === 'function' ? o.w(p) : o.w ?? 1) : o.p), tw = ws.reduce((a, b) => a + b, 0);
+    let r = rnd() * tw, i = 0; for (; i < n.out.length - 1; i++) { r -= ws[i]; if (r < 0) break; }
     predict(p.id, i);
   }, 1200 + k * 700 + rnd() * 2000));
 }
@@ -424,7 +435,17 @@ function predict(pid, i) {
 }
 function endPredict(n) {
   if (G.node !== n || n.np !== 'predict') return;
+  if (n.vote) return endVote(n);
   clearTimeout(G.predT); n.np = 'spin'; bump(); UI.render(); later(() => spin(n), 300);
+}
+function endVote(n) {
+  clearTimeout(G.predT);
+  const picks = {};   // 時間内に選ばなかった人は、最後の選択肢（ふつうは「休む」など損の少ないもの）
+  n.predictors.forEach(id => { picks[id] = G.preds[id] != null ? G.preds[id] : n.out.length - 1; });
+  n.np = 'voted'; n.picks = picks;
+  const info = n.voteFx ? n.voteFx(picks, pById) : null;
+  if (info) G.queue.unshift(tagN(info, null));
+  bump(); UI.render(); later(() => { if (G.node === n) nextNode(); }, 400);
 }
 function spin(n) {
   if (G.node !== n || n.np !== 'spin') return;
@@ -543,13 +564,13 @@ function goalView(p) {
   const f = JD.GOAL_PROG && JD.GOAL_PROG[p.goal];
   let pr = null; try { pr = f ? f(Object.assign(Object.create(p), { netWorth: netWorth(p), ageNow: ageOf(p) }), G.players) : null; } catch (e) { pr = null; }
   const ok = goalNow(p);
-  return { n: g.n, d: g.d, ok, prog: pr ? pr.t : '', r: pr ? Math.max(0, Math.min(1, ok ? 1 : pr.r)) : 0, hint: pr && !ok ? pr.h : '' };
+  return { n: g.n, d: g.d, pts: g.pts || 15, ok, prog: pr ? pr.t : '', r: pr ? Math.max(0, Math.min(1, ok && !pr.keep ? 1 : pr.r)) : 0, hint: pr && (!ok || pr.keep) ? pr.h : '', keep: !!(pr && pr.keep) };
 }
 function scoreOf(p) {
   const nw = netWorth(p);
   const money = nw > 0 ? Math.round(12 * Math.log2(1 + nw / 1000)) : -Math.round(-nw / 1000 * 5);
   const life = Math.round(((p.lifespan || ageOf(p)) - 75) * .8);
-  const goal = GOALS[p.goal] && GOALS[p.goal].ok(Object.assign(p, { netWorth: nw }), G.players) ? 15 : 0;
+  const goal = GOALS[p.goal] && GOALS[p.goal].ok(Object.assign(p, { netWorth: nw }), G.players) ? (GOALS[p.goal].pts || 15) : 0;
   return { nw, money, happy: p.happy, life, goal, pred: p.predPts, bonus: 0, total: money + p.happy + life + goal + p.predPts };
 }
 // ボーナス賞：ゲーム開始時にランダムで4つ選ばれ、最後に発表（各+10点）
@@ -614,6 +635,15 @@ function statusOf(p) {
 function toStop(p) { let pos = p.pos, k = 0; while (k < 60) { const nx = JD.nextOf(pos, p); if (nx === pos) return k; pos = nx; k++; if (KIND[BOARD[pos].k].stop) return k; } return k; }
 const pickTargets = p => [1, 2, 3, 4, 5, 6].map(k => { const b = BOARD[landAt(p, k)]; return { k, icon: KIND[b.k].icon, n: KIND[b.k].n }; });
 
+// E01：全画面の大ルーレットは「重要」「人生の転機」だけ。日常の小さな抽選はカードの中のルーレットだけにする
+function bigOf(n) {
+  if (!n.out) return false;
+  if (/^(comeback|disaster|decade|birth|edu)$/.test(n.cat || '')) return true;
+  const txt = n.title + ' ' + n.out.map(o => o.label + ' ' + (o.desc || '')).join(' ');
+  if (/結婚|離婚|ゴール|亡く|幕が下り|力尽き|がん|脳卒中|独立|起業|内定|合格|転職|昇進|相続|宝くじ|億|カフェ|共同|授か|生まれ/.test(txt)) return true;
+  if (n.out.some(o => ((o.desc || '') + o.label).match(/\d[\d,]*万円/g)?.some(x => +x.replace(/[^\d]/g, '') >= 100))) return true;
+  return n.out.some(o => o.p > 0 && o.p < 5);
+}
 function nodeView(n, viewer) {
   const a = actorOf(n);
   const hide = !!(n.secret && a && viewer !== a.id);   // 秘密の目標などは、本人の画面だけに選択肢を出す
@@ -624,10 +654,12 @@ function nodeView(n, viewer) {
     out: n.out ? n.out.map(o => ({ p: o.p, label: o.label, desc: o.desc || '', tone: o.tone || 'neutral' })) : null,
     result: n.np === 'spinning' || n.np === 'result' ? n.result : null, spinPos: n.spinPos || 0,
     actor: a ? { id: a.id, name: a.name, img: a.img, col: COLORS[G.players.indexOf(a)] } : null,
-    preds: Object.entries(G.preds).map(([pid, k]) => { const q = pById(pid); return { name: q.name, k, col: COLORS[G.players.indexOf(q)] }; }),
+    vote: !!n.vote, voted: n.vote ? n.predictors.filter(id => G.preds[id] != null).map(id => pById(id)?.name || '') : null,
+    preds: n.vote ? [] : Object.entries(G.preds).map(([pid, k]) => { const q = pById(pid); return { name: q.name, k, col: COLORS[G.players.indexOf(q)] }; }),
     predictors: n.predictors || [], deadline: n.deadline || 0, hits: n.hits || [], delta: n.np === 'result' ? n.delta || '' : '',
     duo: n.duo ? n.duo.map(d => { const q = pById(d.id); return q ? { name: q.name, img: pimg(q), col: COLORS[G.players.indexOf(q)], role: d.role } : null; }).filter(Boolean) : null,
-    wheels: n.wheels || null, card: n.card || null, img: JD.imgFor(n) || '', portrait: n.portrait || '', stats: n.stats || null,
+    wallet: n.choice && a && !n.secret ? (() => { const f = flowOf(a); return { cash: Math.round(a.cash), spare: Math.round(f.inc - f.out - f.save) }; })() : null,
+    big: bigOf(n), wheels: n.wheels || null, card: n.card || null, img: JD.imgFor(n) || '', portrait: n.portrait || '', stats: n.stats || null,
   };
 }
 
@@ -667,14 +699,26 @@ function albumOf(p) {
   if (!mids.length) { const m = al.find(x => x !== turn && !calm(x)); if (m) mids.push(m); }
   return [turn].concat(mids, [last]);
 }
+// 「勝敗を分けたもの」（Unity の結果画面用。ブラウザは card.js の decideLine と同じ文）
+function decideOf() {
+  const r = G.result || []; if (r.length < 2) return '';
+  const a = r[0], b = r[1], d = a.s.total - b.s.total;
+  if (d === 0) return `🤝 ${a.p.name}と${b.p.name}は${a.s.total}点で同点！`;
+  const K = [['money', 'お金'], ['happy', '幸福'], ['life', '寿命'], ['goal', '秘密の目標'], ['pred', '予想'], ['bonus', 'ボーナス賞']];
+  const df = K.map(([k, n]) => [n, (a.s[k] || 0) - (b.s[k] || 0)]);
+  const plus = df.filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]), minus = df.filter(x => x[1] < 0).sort((x, y) => x[1] - y[1]);
+  let t = `🏆 勝敗を分けたもの：${a.p.name}は${plus.slice(0, 2).map(x => `${x[0]}（+${x[1]}点）`).join('と') || '点の合計'}で${b.p.name}を上回った。`;
+  t += minus.length ? `${b.p.name}も${minus[0][0]}で${-minus[0][1]}点追い上げたが、${d}点差で${a.p.name}の勝ち。` : `${d}点差で逃げ切り。`;
+  return t;
+}
 function overMsg() {
-  return { t: 'over', rows: G.result.map(r => ({ name: r.p.name, img: pimg(r.p), sex: r.p.sex, col: COLORS[G.players.indexOf(r.p)], s: r.s, life: r.p.lifespan, alive: r.p.alive, st: statusOf(r.p), goal: (GOALS[r.p.goal] || { n: '（未選択）' }).n, goalD: (GOALS[r.p.goal] || { d: '' }).d, log: r.p.log, rank: r.rank || 1, album: albumOf(r.p) })), awards: G.awards, party: G.cfg.len === 'party' };
+  return { t: 'over', rows: G.result.map(r => ({ name: r.p.name, img: pimg(r.p), sex: r.p.sex, col: COLORS[G.players.indexOf(r.p)], s: r.s, life: r.p.lifespan, alive: r.p.alive, st: statusOf(r.p), goal: (GOALS[r.p.goal] || { n: '（未選択）' }).n, goalD: (GOALS[r.p.goal] || { d: '' }).d, log: r.p.log, rank: r.rank || 1, album: albumOf(r.p) })), awards: G.awards, party: G.cfg.len === 'party', decide: decideOf() };
 }
 
 const JC = {
   UI, setRng(f) { rng = f; },
   get G() { return G; }, set G(v) { G = v; },
-  AVATARS, AV_EMO, BONUS, COLORS, CPU_NAMES, H, MAX, SAVE_KEY, actorOf, advanceCur, afterEvents, ageInt, ageOf, albumOf, awards, bump, cfg, choose, cpuChoice, cpuDie, cpuPick, cpuPredict, curP, diceOpts, doRoll, endPredict, endTurn, flowOf, gameOver, gauss, gifts, goMove, goalNow, goalView, later, isChild, land, landAt, loadSave, netWorth, newPlayer, nextNode, nodeNext, nodeView, overMsg, pById, passYears, pensionOf, pickNum, pickTargets, pimg, plog, predict, predictorsFor, prepNode, ptView, pushMore, quickScore, reroll, resolve, resume, rnd, rollFaces, salaryOf, save, scoreOf, sexEmo, showRoll, spin, startGame, startTurn, statusOf, tagN, takeHome, toStop, useCardNow, workAfterBirth,
+  bigOf, AVATARS, AV_EMO, BONUS, COLORS, CPU_NAMES, H, MAX, SAVE_KEY, actorOf, advanceCur, afterEvents, ageInt, ageOf, albumOf, awards, bump, cfg, choose, cpuChoice, cpuDie, cpuPick, cpuPredict, curP, diceOpts, doRoll, endPredict, endTurn, flowOf, gameOver, gauss, gifts, goMove, goalNow, goalView, later, isChild, land, landAt, loadSave, netWorth, newPlayer, nextNode, nodeNext, nodeView, overMsg, pById, passYears, pensionOf, pickNum, pickTargets, pimg, plog, predict, predictorsFor, prepNode, ptView, pushMore, quickScore, reroll, resolve, resume, rnd, rollFaces, salaryOf, save, scoreOf, sexEmo, showRoll, spin, startGame, startTurn, statusOf, tagN, takeHome, toStop, useCardNow, workAfterBirth,
 };
 root.JC = JC;
 })();

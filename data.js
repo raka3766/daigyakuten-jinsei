@@ -211,30 +211,36 @@ const CARDS = {
 };
 const CARD_IDS = Object.keys(CARDS);
 
-/* ───────── 秘密の目標（自分だけが知っている。達成で +15点） ───────── */
+/* ───────── 秘密の目標（自分だけが知っている。達成で +10〜25点・むずかしいほど高い） ───────── */
 const GOALS = {
-  rich:    { n: '資産1億円', d: 'ゴール時の純資産が1億円以上', ok: p => p.netWorth >= 10000 },
-  kids3:   { n: '子だくさん', d: '子どもが3人以上', ok: p => p.kids.length >= 3 },
-  long:    { n: '長生き', d: '90歳以上まで生きる', ok: p => (p.lifespan || 0) >= 90 },
-  healthy: { n: '病院知らず', d: '大きな病気を一度もしない', ok: p => !p.flags.bigSick },
-  home:    { n: 'マイホーム', d: 'ローンを完済した持ち家がある', ok: p => p.house === 'own' && p.loan.left <= 0 },
-  boss:    { n: '一国一城', d: '自営業・社長として成功する（年収1000万円以上を経験）', ok: p => !!p.flags.bossWin },
-  love:    { n: '添い遂げる', d: '結婚して、離婚せずにゴール', ok: p => p.married && !p.divorced },
-  travel:  { n: '世界を見る', d: '海外旅行・留学を3回以上', ok: p => (p.flags.trips || 0) >= 3 },
-  free:    { n: 'FIRE', d: '60歳までに資産5000万円を達成', ok: p => !!p.flags.fire },
-  happy:   { n: 'しあわせ者', d: '幸福度が全員の中で1位', ok: (p, all) => all.every(q => q === p || q.happy <= p.happy) },
+  rich:    { n: '資産1億円', pts: 12, d: 'ゴール時の純資産が1億円以上', ok: p => p.netWorth >= 10000 },
+  kids3:   { n: '子だくさん', pts: 25, d: '子どもが3人以上', ok: p => p.kids.length >= 3 },
+  long:    { n: '長生き', pts: 15, d: '90歳以上まで生きる', ok: p => (p.lifespan || 0) >= 90 },
+  healthy: { n: '病院知らず', pts: 10, d: '大きな病気を一度もしない', ok: p => !p.flags.bigSick },
+  home:    { n: 'マイホーム', pts: 18, d: 'ローンを完済した持ち家がある', ok: p => p.house === 'own' && p.loan.left <= 0 },
+  boss:    { n: '一国一城', pts: 20, d: '自営業・社長として成功する（年収1000万円以上を経験）', ok: p => !!p.flags.bossWin },
+  love:    { n: '添い遂げる', pts: 15, d: '結婚して、離婚せずにゴール', ok: p => p.married && !p.divorced },
+  travel:  { n: '世界を見る', pts: 15, d: '海外旅行・留学を3回以上', ok: p => (p.flags.trips || 0) >= 3 },
+  free:    { n: 'FIRE', pts: 12, d: '60歳までに資産5000万円を達成', ok: p => !!p.flags.fire },
+  happy:   { n: 'しあわせ者', pts: 15, d: '幸福度が全員の中で1位', ok: (p, all) => all.every(q => q === p || q.happy <= p.happy) },
 };
 // 目標の進み具合（いまどこまで来たか）と、次にできること（F3）
 const GOAL_PROG = {
   rich:    p => ({ t: `純資産 ${fm(p.netWorth)} / 1億円`, r: p.netWorth / 10000, h: '投資・昇進・独立で増やす' }),
-  kids3:   p => ({ t: `子ども ${p.kids.length} / 3人`, r: p.kids.length / 3, h: p.married ? '子どものイベントで「ほしい」を選ぶ' : 'まず結婚・パートナー' }),
+  // B08：達成できなくなったら理由を出してヒントは消す。「最後まで守る」目標は満タンにしない（keep）
+  kids3:   p => p.kids.length < 3 && p.ageNow >= 50 ? { t: `❌ 達成できない：子ども ${p.kids.length}人のまま、授かれる年齢をすぎた`, r: p.kids.length / 3, h: '' }
+                : ({ t: `子ども ${p.kids.length} / 3人`, r: p.kids.length / 3, h: p.married ? '10年のまとめで「👶 家族計画」を選ぶ・子どものイベントで「ほしい」' : 'まず結婚・パートナー' }),
   long:    p => ({ t: `いま${Math.floor(p.ageNow)}歳 / 90歳`, r: p.ageNow / 90, h: '健康を保つ（禁煙・運動・健診）' }),
-  healthy: p => ({ t: p.flags.bigSick ? '大きな病気をした…' : `いまのところ無事（健康${Math.round(p.health)}）`, r: p.flags.bigSick ? 0 : 1, h: '健康を下げる選択を避ける' }),
+  healthy: p => p.flags.bigSick ? { t: '❌ 達成できない：大きな病気・長い休職をした', r: 0, h: '' }
+                : { t: `🛡️ 最後まで守る途中：いまのところ無事（健康${Math.round(p.health)}）`, r: Math.min(.95, p.ageNow / 85), h: '健康を下げる選択を避ける', keep: true },
   home:    p => ({ t: p.house !== 'own' ? 'まだ持ち家なし' : p.loan.left > 0 ? `ローン残り ${fm(p.loan.left)}` : '完済した持ち家あり', r: p.house !== 'own' ? 0 : p.loan.left > 0 ? .5 : 1, h: p.house !== 'own' ? '住まいの選択で「買う」' : '繰り上げ返済・収入アップ' }),
   boss:    p => ({ t: p.flags.bossWin ? '年収1000万円を達成' : JOBS[p.job]?.self ? '自営業・いまの年収で挑戦中' : 'まだ会社員など', r: p.flags.bossWin ? 1 : JOBS[p.job]?.self ? .5 : 0, h: '独立・起業のチャンスを選ぶ' }),
-  love:    p => ({ t: p.divorced ? '離婚した…' : p.married ? '結婚している' : 'まだ独身', r: p.divorced ? 0 : p.married ? 1 : 0, h: p.married ? '家族との時間を大事に' : '出会い・結婚のイベントで進む' }),
+  love:    p => p.divorced ? { t: '❌ 達成できない：一度離婚した（再婚しても戻らない）', r: 0, h: '' }
+                : p.married ? { t: '🛡️ 最後まで守る途中：結婚している', r: Math.min(.95, .5 + p.ageNow / 200), h: '家族との時間を大事に（熟年離婚に注意）', keep: true }
+                : { t: 'まだ独身', r: 0, h: '出会い・結婚のイベントで進む' },
   travel:  p => ({ t: `海外 ${p.flags.trips || 0} / 3回`, r: (p.flags.trips || 0) / 3, h: '旅行・留学を選ぶ' }),
-  free:    p => ({ t: p.flags.fire ? '達成！' : `純資産 ${fm(p.netWorth)} / 5000万円（60歳まで）`, r: p.flags.fire ? 1 : p.netWorth / 5000, h: '節約と投資を早めに' }),
+  free:    p => p.flags.fire ? { t: '達成！', r: 1, h: '' } : p.ageNow >= 60 ? { t: '❌ 達成できない：60歳までに5000万円に届かなかった', r: p.netWorth / 5000, h: '' }
+                : ({ t: `純資産 ${fm(p.netWorth)} / 5000万円（60歳まで あと${Math.ceil(60 - p.ageNow)}年）`, r: p.netWorth / 5000, h: '節約と投資を早めに' }),
   happy:   (p, all) => { const r = 1 + all.filter(q => q !== p && q.happy > p.happy).length; return { t: `幸福度 ${p.happy}（${r}位）`, r: r === 1 ? 1 : .5, h: '幸福が上がる選択を選ぶ' }; },
 };
 
@@ -357,11 +363,24 @@ function decadeSummary(p, H, dn, nodes) {
   silent(nodes, p, H, notes, cand);
   // 本人が決める選択は、勝手に決めない。この10年に出す大きな選択は1つだけ（ほかは今のまま＝次の10年でまた考えられる）
   const kind = n => /住まい|家/.test(n.title) ? 'home' : /仕事|転職|転勤|昇進|独立|働き/.test(n.title) ? 'work' : /結婚|恋|出会い|プロポーズ/.test(n.title) ? 'love' : /子ども|出産/.test(n.title) ? 'kid' : 'etc';
-  const PRI = { home: 4, work: 3, love: 3, kid: 2, etc: 1 };
-  cand.forEach(c => { c.k = kind(c.n); c.pri = PRI[c.k] - (c.k === p.flags.lastDecK ? 1.5 : 0); });
-  const pick = cand.slice().sort((a, b) => b.pri - a.pri)[0] || null;
-  if (pick) p.flags.lastDecK = pick.k;
-  const later = cand.filter(c => c !== pick).map(c => c.n.title.replace(/^\d+代の/, ''));
+  // B01：どれを考えるかは本人が選ぶ（賃貸のままでも家族の計画を決められる）。選ばなかったものに期限があれば伝える
+  const a1 = H.age(p);
+  const nextOk = { kid: p.married && a1 < 45, home: p.house !== 'own' && a1 < 52, love: !p.married && a1 < 62, work: !p.retired && a1 < 62, etc: false };
+  const KN = { home: '🏠 住まい', kid: '👶 家族計画', love: '💞 恋愛・結婚', work: '💼 仕事', etc: '📌 そのほか', plan: '🎯 目標の計画' };
+  const GK = { kids3: 'kid', home: 'home', boss: 'work', love: 'love', rich: 'work', free: 'work' };
+  cand.forEach(c => { c.k = c.k || kind(c.n); });
+  // D02：秘密の目標に向けた計画を、自分から選べる候補として足す（達成済み・達成できない目標には出さない）
+  const gp = !p.retired || a1 < 75 ? goalPlan(p, H, a1) : null;
+  if (gp) { cand.push({ n: gp, k: 'plan' }); nextOk.plan = true; }
+  const DESC = { home: '家を買う？ 賃貸のまま？', kid: '子どもを考える？', love: '結婚を目指す？' };
+  const nm = c => DESC[c.k] || c.n.title.replace(/^\d+代[のは：:]?/, '');
+  const pick = cand.length > 1 ? { cat: 'decade', icon: '🧭', title: `${decadeName(a1)}：この10年でじっくり考えるのは？`, src: ['game'],
+    text: '10年で大きな決断は1つだけ。選ばなかったことは今のまま続きます（期限があるものは今回が最後）。',
+    choice: cand.map(c => ({ label: `${KN[c.k]}：${nm(c)}`, sub: nextOk[c.k] ? '選ばなければ次の10年でも考えられる' : '⚠️ 今回を逃すと、もう選べない',
+      w: (GK[p.goal] === c.k || c.k === 'plan' ? 3 : 1) * (c.k === p.flags.lastDecK ? .5 : 1) * (nextOk[c.k] ? 1 : 1.5),
+      go: () => { p.flags.lastDecK = c.k; return c.n; } })) } : cand[0] ? cand[0].n : null;
+  if (cand.length === 1) p.flags.lastDecK = cand[0].k;
+  const later = cand.length > 1 ? cand.map(c => `${KN[c.k]}${nextOk[c.k] ? '' : '（今回が最後）'}`) : [];
   const nw = H.nw(p); p.sumNW = nw;
   // 主なできごと：お金の動きが大きいもの・良い悪いがはっきりしたものを先に。「病気なし」のような平常の結果は後回し
   const imp = x => Math.abs(x.d || 0) / 100 + (x.tone === 'good' || x.tone === 'bad' ? 2 : 0) - (x.calm ? 4 : 0) + (x.info ? 1 : 0);
@@ -374,12 +393,12 @@ function decadeSummary(p, H, dn, nodes) {
   const shown = top.reduce((s, x) => s + (x.d || 0), 0), life = nw0 != null ? Math.round(nw - nw0 - shown) : null;
   const mods = top.map(x => `${x.icon || ''} ${strip(x.t)}${Math.abs(x.d || 0) >= 10 ? `（${x.d > 0 ? '+' : ''}${fm(x.d)}）` : ''}`);
   if (life != null && Math.abs(life) >= 10) mods.push(`💼 10年の暮らしの収支（給料・生活費・投資など）：${life > 0 ? '+' : ''}${fm(life)}`);
-  if (later.length) mods.push(`⏸ ${later.join('・')}は今のまま（次の10年で考えられる）`);
+  if (later.length) mods.push(`🧭 この10年に考えられること：${later.join('・')}。次の画面で1つ選ぶ`);
   return { cat: 'decade', icon: '📅', title: `${dn}のまとめ`, src: ['game'], info: true, stat: false,
     wheels: top.filter(x => x.wheel).map(x => Object.assign({ icon: x.icon, t: strip(x.t).split('：')[0] || strip(x.t) }, x.wheel)),   // 画面ではルーレットで順に見せる
     text: `${nw0 != null ? `純資産 ${fm(nw0)} → ${fm(nw)}。` : `純資産 ${fm(nw)}。`}この10年の主なできごと${rest > 0 ? `（ほか${rest}件は「できごと」に記録）` : ''}：`,
     mods: mods.length ? mods : ['大きな変化はなく、おだやかな10年だった'],
-    fx: () => pick ? pick.n : null };
+    fx: () => pick };
 }
 // できごとを画面に出さずに判定する（パーティーモードのまとめ・プロフィール用）
 // 確率の結果だけを裏で決める。本人が選ぶ「選択」は実行せず cand に集める（勝手に家を買う・転職する、を起こさない）
@@ -409,6 +428,57 @@ function silent(n, p, H, notes, cand = [], depth = 0) {
   }
   return cand;
 }
+// 目標に向けた計画（10年のまとめで選べる）。どの目標でも、使えばきちんと前に進む
+function goalPlan(p, H, a1) {
+  const g = p.goal; if (!g || !GOALS[g]) return null;
+  const wk = p.job && !p.retired && !p.student, self = !!(JOBS[p.job] || {}).self;
+  const skip = { label: '今回は見送る', sub: '次の10年でもまた選べる', w: .5, go: () => null };
+  const P = (t, text, choice) => ({ cat: 'chance', icon: '🎯', title: `目標の計画：${t}`, src: ['game'], text, choice: choice.concat([skip]) });
+  if (g === 'travel' && (p.flags.trips || 0) < 3) return P('世界を見る', `海外 ${p.flags.trips || 0} / 3回。行けるときに行かないと、体力もお金も待ってくれない。`, [
+    { label: '有給をつなげて海外旅行', sub: '-40万円・幸福 +3・海外 +1回', w: 1.3, go: () => { H.money(p, -40, '海外旅行'); H.happy(p, 3); p.flags.trips = (p.flags.trips || 0) + 1; return null; } },
+    need0((p.cash || 0) >= 150, '現金150万円以上で選べる', { label: '思いきって世界一周', sub: '-150万円・幸福 +5・海外 +2回', w: 1, go: () => { H.money(p, -150, '世界一周'); H.happy(p, 5); p.flags.trips = (p.flags.trips || 0) + 2; return null; } }),
+    need0(wk, '働いていると選べる', { label: '海外赴任に手を挙げる', sub: '選ばれれば海外 +1回・年収 +5%（頭脳・愛嬌しだいのルーレット）', w: 1, go: () => ({ cat: 'work', icon: '🌏', title: '海外赴任の選考', src: ['game'], stat: [['brain', 1], ['charm', .6]],
+      out: [{ p: 55, label: '選ばれた！', desc: '海外 +1回・年収 +5%・幸福 +2', tone: 'good', fx: () => { p.flags.trips = (p.flags.trips || 0) + 1; H.payUp(p, 1.05); H.happy(p, 2); } },
+            { p: 45, label: '別の人に決まった', desc: '幸福 -1', tone: 'bad', fx: () => H.happy(p, -1) }] }) }),
+  ]);
+  if (g === 'boss' && !p.flags.bossWin) return self
+    ? P('一国一城', '自営業になった。年収1000万円の壁をこえるには、もう一段の勝負が必要。', [
+      { label: '事業を広げる（借入れ）', sub: '-200万円・当たれば年収が大きく伸びる（ルーレット）', w: 1, go: () => { H.money(p, -200, '事業の拡大'); return { cat: 'work', icon: '📈', title: '事業拡大の結果', src: ['kaigyo'], stat: [['brain', 1], ['grit', .8], ['luck', .6]],
+        out: [{ p: 35, label: '売上が倍に！', desc: '年収 +60%', tone: 'good', fx: () => { H.payUp(p, 1.6); H.happy(p, 3); } },
+              { p: 40, label: '少し伸びた', desc: '年収 +15%', tone: 'neutral', fx: () => H.payUp(p, 1.15) },
+              { p: 25, label: '借入れだけが残った', desc: '-150万円・幸福 -3', tone: 'bad', fx: () => { H.money(p, -150, '拡大の失敗'); H.happy(p, -3); } }] }; } }])
+    : P('一国一城', '会社員のままでは「一国一城」にはなれない。独立の準備をするなら今。', [
+      { label: '準備して独立する', sub: '-300万円・うまくいけば自営業に（頭脳・根性しだいのルーレット）', w: 1, go: () => { H.money(p, -300, '独立の準備'); return { cat: 'work', icon: '🚀', title: '独立の行方', src: ['kaigyo'], stat: [['brain', 1], ['grit', 1]],
+        out: [{ p: 12, label: '大当たり！ 年商が一気に伸びた', desc: '年収1000万円以上の社長に', tone: 'good', fx: () => { H.setJob(p, 'self', true); p.payMul = 2.6; p.flags.bossWin = true; H.happy(p, 6); } },
+              { p: 43, label: '軌道に乗った', desc: '自営業として独立', tone: 'good', fx: () => { H.setJob(p, 'self', true); H.happy(p, 3); } },
+              { p: 45, label: '失敗して会社員に戻った', desc: '-200万円・幸福 -3', tone: 'bad', fx: () => { H.money(p, -200, '独立の失敗'); H.happy(p, -3); } }] }; } }]);
+  if ((g === 'rich' || g === 'free') && !(g === 'free' && (p.flags.fire || a1 >= 60))) return P(g === 'free' ? 'FIRE' : '資産1億円', 'お金に働いてもらう計画。早く始めるほど時間が味方になる（ゲーム上の目安）。', [
+    { label: '毎年の積立を増やす', sub: '毎年の積立 +20万円（この先ずっと）・幸福 -2（節約生活）', w: 1.2, go: () => { p.yearly = (p.yearly || 0) + 20; H.happy(p, -2); return null; } },
+    need0((p.cash || 0) >= 200 && !p.flags.planInv, p.flags.planInv ? '一括投資は1回だけ' : '現金200万円以上で選べる', { label: '手元の現金で一括投資（1回だけ）', sub: `投資に ${fm(Math.min(300, Math.round((p.cash || 0) / 2)))}（値動きあり）`, w: 1, go: () => { const v = Math.min(300, Math.round((p.cash || 0) / 2)); H.money(p, -v, '投資'); p.invest += v; p.flags.planInv = true; return null; } }),
+  ]);
+  if ((g === 'long' || g === 'healthy') && !(g === 'healthy' && p.flags.bigSick)) return P(g === 'long' ? '長生き' : '病院知らず', '健康は、失ってから値段がわかる。', [
+    { label: 'ジムと人間ドックを習慣に', sub: '-15万円・健康 +8', w: 1.2, go: () => { H.money(p, -15, 'ジム・人間ドック'); H.health(p, 8); return null; } },
+    { label: '食事と睡眠を見直す', sub: '健康 +4・幸福 +1（お金はかからない）', w: 1, go: () => { H.health(p, 4); H.happy(p, 1); return null; } },
+  ]);
+  if (g === 'kids3' && p.kids.length < 3) {
+    if (!p.married && a1 < 45) return P('子だくさん', 'まずはパートナー探しから。子どもは一人では授かれない。', [
+      { label: '結婚相談所に登録する', sub: '-30万円・結婚 45%（愛嬌・見た目しだいのルーレット）', w: 1.2, go: () => { H.money(p, -30, '結婚相談所'); return { cat: 'love', icon: '💍', title: '結婚相談所の結果', src: ['kokusei'], stat: [['charm', 1], ['looks', .6]],
+        out: [{ p: 45, label: '成婚！', desc: '結婚', tone: 'good', fx: () => { H.marry(p); H.happy(p, 2); } }, { p: 55, label: 'ご縁がなかった', desc: '幸福 -1', tone: 'bad', fx: () => H.happy(p, -1) }] }; } }]);
+    if (p.married && a1 < 45) { const f = a1 < 35 ? 70 : a1 < 40 ? 50 : 25;
+      return P('子だくさん', `子ども ${p.kids.length} / 3人。年齢が上がるほど授かりにくくなる（この年代の目安 ${f}%）。`, [
+        { label: '計画的にもう1人（検査・治療も）', sub: `-50万円・授かる ${f}%（ルーレット）`, w: 1.2, go: () => { H.money(p, -50, '検査・治療'); return { cat: 'family', icon: '👶', title: 'もう1人の結果', src: ['shussho'],
+          out: [{ p: f, label: '授かった！', desc: '子ども +1人', tone: 'good', fx: () => H.addKid(p) }, { p: 100 - f, label: '今回は授からなかった', desc: '幸福 -2', tone: 'bad', fx: () => H.happy(p, -2) }] }; } }]); }
+  }
+  if (g === 'happy') return P('しあわせ者', '幸せは、お金より「だれと何をしたか」で決まることが多い。', [
+    { label: '大切な人と大きな旅行', sub: '-40万円・幸福 +5', w: 1.2, go: () => { H.money(p, -40, '旅行'); H.happy(p, 5); return null; } },
+    { label: '働き方をゆるめる', sub: '今の仕事の年収 -10%（この先ずっと）・幸福 +4・健康 +2', w: wk ? 1 : 0, go: () => { if (wk) H.payUp(p, .9); H.happy(p, 4); H.health(p, 2); return null; } },
+  ]);
+  if (g === 'love' && p.married && !p.divorced) return P('添い遂げる', '夫婦の危機は、たいてい「話さなくなる」ところから始まる。', [
+    { label: '記念日の旅行と、毎週の夫婦の時間', sub: '-30万円・幸福 +3・離婚しにくくなる', w: 1.2, go: () => { H.money(p, -30, '夫婦の旅行'); H.happy(p, 3); p.flags.loveCare = (p.flags.loveCare || 0) + 1; return null; } },
+  ]);
+  return null;
+}
+function need0(ok, why, c) { return ok ? c : Object.assign(c, { off: true, sub: `🔒${why}` }); }
 function nHome(p, H, a0) {
   const price = p.married ? 4500 : 3000;
   return { cat: 'chance', icon: '🏠', title: `${decadeName(a0 + 10)}の住まい`, src: ['jutaku', 'flat35'],
@@ -535,6 +605,7 @@ function nDivorce(p, H, a0) {
   if (p.happy < 10) { q *= 1.5; mods.push('幸福度が低い：×1.5'); }
   if (p.flags.black) { q *= 1.3; mods.push('長時間労働：×1.3'); }
   if (p.kids.length) { q *= .8; mods.push('子どもがいる：×0.8'); }
+  if (p.flags.loveCare) { q *= Math.pow(.7, Math.min(2, p.flags.loveCare)); mods.push('夫婦の時間を大事にした：×' + (Math.pow(.7, Math.min(2, p.flags.loveCare))).toFixed(2)); }
   q = r1(q);
   return { cat: 'love', icon: '💔', title: '夫婦の10年', src: ['jinko'], mods,
     text: `2025年は婚姻48.9万組に対し離婚17.9万組。同居5年未満の離婚が約27%で最も多い。結婚${Math.round(yrs)}年目の夫婦の目安：${q}%。`,

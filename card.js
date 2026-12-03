@@ -34,11 +34,17 @@ function renderNodeCard(v, opt) {
   }
   if (v.mods.length) h += `<div class="mods">${v.mods.map(m => `<span>${esc(m)}</span>`).join('')}</div>`;
   if (v.choice) {
+    if (v.wallet && v.choice.some(ch => /-\d|万円/.test(ch.sub || ''))) h += `<p class="wallet">👛 ${v.actor ? esc(v.actor.name) + 'の' : ''}手元の現金 ${fmW(v.wallet.cash)}・1年の余り ${v.wallet.spare >= 0 ? '+' : ''}${fmW(v.wallet.spare)}</p>`;   // D03：選ぶ前に残りのお金を見せる
     if (v.secret && v.choice.every(c => c.label === '？？？')) h += `<p class="secretnote">🤫 ${esc(v.actor ? v.actor.name : '')}さんが自分の画面でこっそり選んでいます</p>`;
     h += `<div class="chs">${v.choice.map((c, i) => `<button class="ch" data-a="choose" data-i="${i}" ${opt.canChoose && !c.off ? '' : 'disabled'}><b>${esc(c.label)}</b>${c.sub ? `<span>${esc(c.sub)}</span>` : ''}</button>`).join('')}</div>`;
     if (!opt.canChoose && v.actor) h += `<p class="small ctr">${esc(v.actor.name)}が決断中…</p>`;
   }
-  if (v.out) {
+  if (v.out && v.vote) {   // 全員が同時に選ぶ：だれが何を選んだかは、そろうまで見せない
+    h += `<div class="chs vote">${v.out.map((o, i) => `<button class="ch${opt.myPred === i ? ' my' : ''}" ${opt.canPredict && v.np === 'predict' ? `data-a="pred" data-i="${i}"` : 'disabled'}><b>${esc(o.label)}${opt.myPred === i ? '　✔ 選択中' : ''}</b>${o.desc ? `<span>${esc(o.desc)}</span>` : ''}</button>`).join('')}</div>`;
+    if (v.np === 'predict' && opt.who && opt.who.length > 1) h += `<div class="pwho">選ぶ人：${opt.who.map(w => `<button class="${w.on ? 'on' : ''}" data-a="predwho" data-id="${esc(w.id)}" style="--pc:${w.col}">${esc(w.name)}${w.k != null ? ' ✓' : ''}</button>`).join('')}</div>`;
+    if (v.np === 'predict') h += `<p class="predbar">🗳️ ${opt.canPredict ? 'こっそり選んでください（全員そろったら公開）' : 'みんながこっそり選んでいます…'}　選んだ人：${(v.voted || []).map(esc).join('・') || 'まだ'} <b class="cd" data-dl="${v.deadline}">${Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000))}</b></p>`;
+    else h += `<p class="predbar">📣 そろった！ 一斉に公開…</p>`;
+  } else if (v.out) {
     const cols = outColors(v.out);
     h += `<div class="rl">${wheelHtml(v.out, v.result, v.spinPos, { labels: true, bulbs: true, go: v.np === 'spinning', stop: v.np === 'result', cls: v.np === 'spinning' ? 'spin' : '' })}
       <div class="outs">${v.out.map((o, i) => {
@@ -61,13 +67,27 @@ function renderNodeCard(v, opt) {
   if (v.stats) h += `<div class="stbars big">${v.stats.map(s => `<span>${s.icon}${esc(s.n)}<i style="--v:${s.v * 10}%"></i><b>${s.v}</b></span>`).join('')}</div>`;
   if (v.card) h += `<div class="drawn"><span>${v.card.icon}</span><b>${esc(v.card.n)}</b><p>${esc(v.card.d)}</p></div>`;
   if ((v.np === 'info' || v.np === 'result') && opt.canNext) h += `<button class="go nx" data-a="next">つぎへ ▶</button>`;
-  if (v.src.length) h += `<details class="src"><summary>出典・根拠</summary>${v.src.map(s => `<div>${esc(s.t)}${s.u ? ` <a href="${esc(s.u)}" target="_blank" rel="noopener">リンク</a>` : ''}</div>`).join('')}</details>`;
+  if (v.src.length) h += `<details class="src"><summary>出典・根拠</summary>${v.src.map(s => `<div>${esc(s.t)}${s.u ? ` <a href="${esc(s.u)}" target="_blank" rel="noopener">リンク</a>` : /^ゲーム上/.test(s.t) ? '' : ' <i class="small">（URL確認中）</i>'}</div>`).join('')}<div class="small">※確率はこれらの統計をもとにしたゲーム上の目安（演出用の調整を含む）</div></details>`;
   return h;
 }
 // 秘密の目標：名前・進み具合のバー・次にできること（F3）。cover=true なら押すまで隠す（みんなで見る画面用）
+// 結果画面の「勝敗を分けたもの」1行（E04）：1位と2位の点の内わけの差から、事実だけで作る
+function decideLine(list) {
+  if (!list || list.length < 2) return '';
+  const a = list[0], b = list[1], d = a.s.total - b.s.total;
+  if (d === 0) return `🤝 ${a.name}と${b.name}は${a.s.total}点で同点！`;
+  const K = [['money', 'お金'], ['happy', '幸福'], ['life', '寿命'], ['goal', '秘密の目標'], ['pred', '予想'], ['bonus', 'ボーナス賞']];
+  const df = K.map(([k, n]) => [n, (a.s[k] || 0) - (b.s[k] || 0)]);
+  const plus = df.filter(x => x[1] > 0).sort((x, y) => y[1] - x[1]), minus = df.filter(x => x[1] < 0).sort((x, y) => x[1] - y[1]);
+  let t = `🏆 勝敗を分けたもの：${a.name}は${plus.slice(0, 2).map(x => `${x[0]}（+${x[1]}点）`).join('と') || '点の合計'}で${b.name}を上回った。`;
+  t += minus.length ? `${b.name}も${minus[0][0]}で${-minus[0][1]}点追い上げたが、${d}点差で${a.name}の勝ち。` : `${d}点差で逃げ切り。`;
+  return t;
+}
+window.decideLine = decideLine;
+const fmW = v => (window.JD && JD.fm ? JD.fm(v) : v + '万円');
 function goalHtml(g, cover) {
   if (!g || !g.n) return '<span class="small">まだ選んでいません（自分の番に3つから選びます）</span>';
-  const body = `<b>${esc(g.n)}</b> — ${esc(g.d)}（達成で+15点）<div class="gprog"><i style="--v:${Math.round((g.r || 0) * 100)}%"></i><span>${g.ok ? '✅ 達成中' : esc(g.prog || '未達成')}</span></div>${g.hint ? `<div class="small">👉 次は：${esc(g.hint)}</div>` : ''}`;
+  const body = `<b>${esc(g.n)}</b> — ${esc(g.d)}（達成で+${g.pts || 15}点）<div class="gprog"><i style="--v:${Math.round((g.r || 0) * 100)}%"></i><span>${g.ok && !g.keep ? '✅ 達成中' : esc(g.prog || '未達成')}</span></div>${g.hint ? `<div class="small">👉 次は：${esc(g.hint)}</div>` : ''}`;
   return cover ? `<button class="gcover" onclick="this.outerHTML=this.dataset.b" data-b="${esc(body)}">🙈 ほかの人は見ないで（押すと表示）</button>` : body;
 }
 window.goalHtml = goalHtml;

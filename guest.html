@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#120617">
 <title>大逆転人生 · 参加</title>
-<link rel="stylesheet" href="style.css?v=27">
-<link rel="stylesheet" href="theme.css?v=27">
+<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="theme.css?v=29">
 <style>
 .gh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .gh .logo.sm{margin-right:auto}
@@ -82,10 +82,11 @@ input.name{width:100%;height:48px;border-radius:12px;border:1px solid var(--line
   <div id="dice" class="dicefx" hidden></div>
   <div id="toast" class="toast" hidden></div>
 </div>
-<script src="data.js?v=27"></script>
-<script src="map.js?v=27"></script>
-<script src="card.js?v=27"></script>
-<script src="fx.js?v=27"></script>
+<script src="data.js?v=29"></script>
+<script src="map.js?v=29"></script>
+<script src="card.js?v=29"></script>
+<script src="fx.js?v=29"></script>
+<script src="sound.js?v=29"></script>
 <script>
 (() => {
 'use strict';
@@ -242,12 +243,12 @@ function diceFx(faces, die, zoro) {
 function renderOver(m) {
   view('vOver');
   $('#overBody').innerHTML = `<div class="panel"><h3>ボーナス賞 発表!!</h3><div class="aw">${m.awards.map(a => `<span><b>${esc(a.t)}</b>${esc(a.n || '該当なし')}<i>${esc(a.v || '')}</i></span>`).join('')}</div></div>` +
-    m.rows.map((r, i) => `<div class="orow${(r.rank || i + 1) === 1 ? ' win' : ''}" style="--pc:${r.col}"><div class="orh"><span class="rk">${r.rank || i + 1}</span>${avHtml(r.img, r.col, r.sex)}<b>${esc(r.name)}</b><span class="tot">${r.s.total}点</span></div>
+    m.rows.map((r, i) => `<div class="orow${(r.rank || i + 1) === 1 ? ' win' : ''}" style="--pc:${r.col}"><div class="orh"><span class="rk stg" style="--d:2.6s">${r.rank || i + 1}</span>${avHtml(r.img, r.col, r.sex)}<b>${esc(r.name)}</b><span class="tot stg" style="--d:2.3s">${r.s.total}点</span></div>
       <p class="small">${r.alive ? '🏁' : '🕯️'} ${r.life}歳 · ${esc(r.st)} · 純資産 ${fm(r.s.nw)}</p>
-      <div class="bd"><span>幸福 ${r.s.happy}</span><span>お金 ${r.s.money}</span><span>寿命 ${r.s.life}</span><span>目標 ${r.s.goal}</span><span>予想 ${r.s.pred}</span><span>ボーナス ${r.s.bonus || 0}</span></div>
-      <p class="small">秘密の目標：${esc(r.goal)}（${esc(r.goalD)}）${r.s.goal ? ' ✅' : ' ❌'}</p>
+      <div class="bd"><span class="stg" style="--d:0s">幸福 ${r.s.happy}</span><span class="stg" style="--d:.2s">お金 ${r.s.money}</span><span class="stg" style="--d:.4s">寿命 ${r.s.life}</span><span class="stg" style="--d:.6s">予想 ${r.s.pred}</span><span class="stg" style="--d:1.3s">🎯目標 ${r.s.goal}</span><span class="stg" style="--d:1.8s">🏅ボーナス ${r.s.bonus || 0}</span></div>
+      <p class="small stg" style="--d:1s">秘密の目標：${esc(r.goal)}（${esc(r.goalD)}）${r.s.goal ? ' ✅' : ' ❌'}</p>
       ${m.party && r.album ? `<div class="album">${r.album.map(x => `<div class="alb"><i>${x.icon}</i><b>${x.a}歳</b><span>${esc(x.t)}</span></div>`).join('')}</div>` : ''}
-      <details><summary>人生のあゆみ</summary><ol class="plog">${r.log.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details></div>`).join('');
+      <details><summary>人生のあゆみ</summary><ol class="plog">${r.log.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details></div>`).join('') + `<div class="panel decide">${esc(decideLine(m.rows))}</div>`;
   FX.reveal($('#overBody'));
 }
 

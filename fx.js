@@ -61,6 +61,7 @@ function fmDiff(d) {
 
 /* ─── 場面ごとの演出（renderNodeCard に渡す v を見る） ─── */
 let lastNode = '', lastNp = '';
+const S = n => { if (window.SND) window.SND.se(n); };   // 効果音（sound.js）
 function onEvent(v, mine) {
   if (!v) { lastNode = ''; lastNp = ''; return; }
   const sig = (v.actor ? v.actor.id : 'all') + '|' + v.title;
@@ -72,17 +73,19 @@ function onEvent(v, mine) {
   if (first) {
     if (v.cat === 'comeback') { cutin({ title: '大逆転チャンス!!', sub: who + 'に 運命の風が吹く', col: '#ffe14d', big: true }); flash('#fff6a0'); }
     else if (v.cat === 'disaster') { cutin({ title: '緊急事態!!', sub: v.title, col: '#ff3b3b' }); shake(); }
-    else if (v.cat === 'decade') cutin({ title: '時は流れる──', sub: v.title, col: '#9b5cff' });
+    else if (v.cat === 'decade') { cutin({ title: '時は流れる──', sub: v.title, col: '#9b5cff' }); S('turn'); }
+    if (/^一斉公開/.test(v.title)) { cutin({ title: '一斉公開!!', sub: v.title.replace(/^一斉公開！?\s*/, ''), col: '#ff2d7a', big: true }); S('vote'); }
+    else if (v.vote) S('reveal');
     // ふつうの選択・ルーレットの前には帯を出さない（読む文章を隠さない）。大きな演出は結果の見せ場に集める
   }
-  if (v.np === 'spinning') { add('fx-vig', '', 3000); bigWheel(v, col); }
+  if (v.np === 'spinning') { S('spin'); if (v.big !== false) { add('fx-vig', '', 3000); bigWheel(v, col); } else flash('#bfefff'); }
   if (v.np === 'result' && v.out && v.result != null) {
     const o = v.out[v.result] || {};
     const rare = o.p < 10;
-    if (o.tone === 'good') { flash('#fff3a8'); confetti(rare ? 110 : 50); if (rare) banner('奇跡!!', o.label, '#ffe14d'); }
-    else if (o.tone === 'bad') { flash('#ff3355'); shake(); if (rare) banner('絶望…!!', o.label, '#ff3355'); }
-    else flash('#bfefff');
-    if (v.hits && v.hits.length) setTimeout(() => cutin({ title: '予想的中!!', sub: v.hits.map(x => x.name).join('・'), col: '#9b5cff', ms: 1100 }), 700);
+    if (o.tone === 'good') { flash('#fff3a8'); confetti(rare ? 110 : 50); S(rare ? 'big' : 'good'); if (rare) banner('奇跡!!', o.label, '#ffe14d'); }
+    else if (o.tone === 'bad') { flash('#ff3355'); shake(); S('bad'); if (rare) banner('絶望…!!', o.label, '#ff3355'); }
+    else { flash('#bfefff'); if (/\+\d/.test(o.desc || '')) S('coin'); }
+    if (v.hits && v.hits.length) setTimeout(() => { S('score'); cutin({ title: '予想的中!!', sub: v.hits.map(x => x.name).join('・'), col: '#9b5cff', ms: 1100 }); }, 700);
   }
   if (v.np === 'choose' && mine) flash('#bfefff');
 }
@@ -93,23 +96,25 @@ function bigWheel(v, col) {
   document.querySelectorAll('.bigwheel').forEach(e => e.remove());
   const o = v.out[v.result] || {}, el = document.createElement('div');
   el.className = 'bigwheel';
-  el.innerHTML = `<div class="bw"><div class="ttl" style="background:${col || '#ff2d7a'}">${esc(v.title)}</div>${window.wheelHtml(v.out, v.result, v.spinPos, { labels: true, bulbs: true, go: true, cls: 'spin' })}<div class="res">${esc(o.label)}${o.p != null ? `<small>確率 ${o.p >= 10 ? Math.round(o.p) : o.p >= 1 ? o.p.toFixed(1) : o.p.toFixed(2)}%</small>` : ''}</div></div>`;
+  el.innerHTML = `<div class="bw"><div class="ttl" style="background:${col || '#ff2d7a'}">${esc(v.title)}</div>${window.wheelHtml(v.out, v.result, v.spinPos, { labels: true, bulbs: true, go: true, cls: 'spin' })}<div class="res">${esc(o.label)}${o.desc ? `<em>${esc(o.desc)}</em>` : ''}${o.p != null ? `<small>確率 ${o.p >= 10 ? Math.round(o.p) : o.p >= 1 ? o.p.toFixed(1) : o.p.toFixed(2)}%</small>` : ''}</div></div>`;
   document.body.appendChild(el);
-  setTimeout(() => { el.classList.add('done', 't-' + (o.tone || 'neutral')); }, 3000);
-  setTimeout(() => el.classList.add('out'), 4300);
-  setTimeout(() => el.remove(), 4700);
+  // E03：表示中は下のカードを押せない（見えている画面と操作をずらさない）。押すと結果を出してすぐ閉じる
+  const T = [setTimeout(() => { el.classList.add('done', 't-' + (o.tone || 'neutral')); }, 3000),
+    setTimeout(() => el.classList.add('out'), 4300), setTimeout(() => el.remove(), 4700)];
+  el.addEventListener('click', e => { e.stopPropagation(); T.forEach(clearTimeout); el.classList.add('done', 't-' + (o.tone || 'neutral'), 'out'); setTimeout(() => el.remove(), 350); });
 }
 
 /* ─── 手番の始まり ─── */
 let lastTurn = '';
 function turn(key, name, col, img, mine) {
   if (key === lastTurn) return; lastTurn = key;
+  S('turn');
   cutin({ title: mine ? 'あなたのターン!!' : name + 'のターン!', sub: mine ? 'サイコロを振れ！' : '', col, img, ms: 1000 });
 }
 
 /* ─── サイコロ ─── */
 function dice(total, zoro) {
-  flash('#ffffff'); shake();
+  flash('#ffffff'); shake(); S('dice');
   if (zoro) setTimeout(() => banner('ゾロ目!!', '', '#ffe14d'), 500);
 }
 
@@ -131,17 +136,25 @@ function ranks(list, live) {
     lastVal[p.id] = p.nw;
   });
 }
-function reset() { lastBan = 0; lastLead = null; lastVal = {}; lastTurn = ''; lastNode = ''; lastNp = ''; revealed = false; }
+function reset() { revT.forEach(clearTimeout); revT = []; document.querySelectorAll('.bigwheel').forEach(e => e.remove()); lastBan = 0; lastLead = null; lastVal = {}; lastTurn = ''; lastNode = ''; lastNp = ''; revealed = false; }
 
 /* ─── 結果発表：下の順位から1人ずつ ─── */
-let revealed = false;
+let revealed = false, revT = [];
 function reveal(container) {
   const again = revealed; revealed = true;
   const rows = [...container.querySelectorAll('.orow')];
   const n = rows.length;
   if (again) return;
-  rows.forEach((r, i) => { const d = (n - 1 - i) * 2.4 + .4; r.classList.add('fx-rev'); r.style.animationDelay = d + 's'; r.style.setProperty('--rowd', d + 's'); });   // 下の順位から：ふつうの点 → 目標 → ボーナス → 合計と順位
-  setTimeout(() => { confetti(140); banner('優勝!!', (rows[0] && rows[0].querySelector('.orh b') || {}).textContent || '', '#ffe14d'); }, (n - 1) * 2400 + 2900);
+  // 下の順位から1人ずつ：ふつうの点 → 目標 → ボーナス → 合計と順位（B07）。スマホでは発表中の人を画面の真ん中に出す（E04）
+  const GAP = 3, end = (n - 1) * GAP + 3.4;
+  rows.forEach((r, i) => { const d = (n - 1 - i) * GAP + .4; r.classList.add('fx-rev'); r.style.animationDelay = d + 's'; r.style.setProperty('--rowd', d + 's');
+    revT.push(setTimeout(() => { if (r.isConnected) r.scrollIntoView({ block: 'center', behavior: 'smooth' }); S('reveal'); }, d * 1000));
+    revT.push(setTimeout(() => S('score'), (d + 2.3) * 1000)); });
+  // ボーナス賞の一覧は最後に（先に受賞者がわからないように）
+  const aw = container.querySelector('.aw'); const awp = aw && aw.closest('.panel');
+  if (awp) { awp.classList.add('fx-rev'); awp.style.animationDelay = end + 's'; }
+  container.querySelectorAll('.decide').forEach(e => { e.classList.add('fx-rev'); e.style.animationDelay = (end + .6) + 's'; });
+  revT.push(setTimeout(() => { confetti(140); S('big'); banner('優勝!!', (rows[0] && rows[0].querySelector('.orh b') || {}).textContent || '', '#ffe14d'); if (rows[0] && rows[0].isConnected) rows[0].scrollIntoView({ block: 'center', behavior: 'smooth' }); }, end * 1000 - 500));
 }
 
 window.FX = { bigWheel, cutin, flash, shake, confetti, banner, float, onEvent, turn, dice, ranks, reset, reveal };
