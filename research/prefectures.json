@@ -1,0 +1,449 @@
+{
+  "meta": {
+    "births": {
+      "year": "2025年（令和7年）確定数",
+      "source": "厚生労働省「令和7(2025)年人口動態統計（確定数）の概況」第4表 人口動態総覧，都道府県別 出生数（総数）。全国計671,270（外国・不詳含む）",
+      "url": "https://www.mhlw.go.jp/toukei/saikin/hw/jinkou/kakutei25/dl/05_gaikyouR07.pdf"
+    },
+    "univ_rate": {
+      "year": "令和7年度（2025年5月1日現在、2025年4月入学者）",
+      "source": "文部科学省「令和7年度学校基本統計（確定値、2025-12-26公表）」高等教育機関 学校調査 表16「出身高校の所在地県別 入学者数」（大学学部・計）を分子、「令和4年度学校基本統計」中学校・義務教育学校・特別支援学校（中学部）の状況別卒業者数および中等教育学校前期課程修了者数（令和4年3月、都道府県別）を分母として算出。全国値は58.6%となり文科省公表の大学(学部)進学率（過年度卒を含む）58.6%と一致",
+      "url": "https://www.e-stat.go.jp/stat-search/file-download?statInfId=000040392735&fileKind=0 ; 分母: https://www.e-stat.go.jp/stat-search/file-download?statInfId=000032264942&fileKind=0 (中学校), statInfId=000032264953 (義務教育学校), 000032264960 (特別支援学校中学部), 000032264987 (中等教育学校前期課程) ; 算定式: https://www.mext.go.jp/content/20251226-mxt_chousa01-000044291_01.pdf",
+      "definition": "大学（学部）進学率（過年度高卒者等を含む）、出身高校の所在地県別。= 当該県の高校等出身の大学学部入学者数 ÷ 3年前の当該県の中学校等卒業者数 ×100（%、小数1位）。文科省の全国算定式を県別に適用した自前計算値（文科省は県別のこの指標を直接公表していない）。分母は中学校所在地、分子は高校所在地のため県境通学・広域通信制高校の影響を受ける"
+    },
+    "wage": {
+      "year": "令和7年（2025年6月分）",
+      "source": "厚生労働省「令和7(2025)年賃金構造基本統計調査」都道府県別 参考表1「性、都道府県別きまって支給する現金給与額、所定内給与額及び年間賞与その他特別給与額」（新潟労働局掲載の同表PDFから取得。全国340.6・東京418.3は厚労省「結果の概況」本文と一致）",
+      "url": "https://jsite.mhlw.go.jp/niigata-roudoukyoku/content/contents/3-1_H2_R080820_3.pdf ; 概況: https://www.mhlw.go.jp/toukei/itiran/roudou/chingin/kouzou/z2025/index.html",
+      "definition": "一般労働者（短時間労働者以外の常用労働者）の所定内給与額 月額、男女計、千円。10人以上の常用労働者を雇用する民営事業所"
+    },
+    "area": {
+      "definition": "大都市=首都圏一都三県（埼玉・千葉・東京・神奈川）と中京・京阪神の中心府県（愛知・京都・大阪・兵庫）。地方都市=上記以外で政令指定都市を持つ道県（北海道・宮城・新潟・静岡・岡山・広島・福岡・熊本）。地方=それ以外の31県"
+    }
+  },
+  "rows": [
+    {
+      "pref": "北海道",
+      "births": 21802,
+      "univ_rate": 51.5,
+      "wage": 297.1,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "青森県",
+      "births": 4737,
+      "univ_rate": 46.1,
+      "wage": 263.9,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "岩手県",
+      "births": 4823,
+      "univ_rate": 42.5,
+      "wage": 275.0,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "宮城県",
+      "births": 11079,
+      "univ_rate": 51.9,
+      "wage": 313.7,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "秋田県",
+      "births": 3148,
+      "univ_rate": 40.5,
+      "wage": 275.8,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "山形県",
+      "births": 4380,
+      "univ_rate": 43.5,
+      "wage": 272.2,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "福島県",
+      "births": 7842,
+      "univ_rate": 44.1,
+      "wage": 293.6,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "茨城県",
+      "births": 13409,
+      "univ_rate": 64.1,
+      "wage": 330.7,
+      "area": "地方",
+      "note": "大学進学率は広域通信制高校（本校所在地で集計）の卒業生が多く含まれ、実態より高く出ている可能性あり",
+      "unverified": false
+    },
+    {
+      "pref": "栃木県",
+      "births": 8932,
+      "univ_rate": 50.2,
+      "wage": 317.7,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "群馬県",
+      "births": 8950,
+      "univ_rate": 50.3,
+      "wage": 308.4,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "埼玉県",
+      "births": 38812,
+      "univ_rate": 56.5,
+      "wage": 325.4,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "千葉県",
+      "births": 32988,
+      "univ_rate": 58.7,
+      "wage": 339.1,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "東京都",
+      "births": 85090,
+      "univ_rate": 75.8,
+      "wage": 418.3,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "神奈川県",
+      "births": 50209,
+      "univ_rate": 59.9,
+      "wage": 368.6,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "新潟県",
+      "births": 9580,
+      "univ_rate": 48.1,
+      "wage": 291.8,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "富山県",
+      "births": 5125,
+      "univ_rate": 49.7,
+      "wage": 304.8,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "石川県",
+      "births": 6242,
+      "univ_rate": 57.5,
+      "wage": 305.6,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "福井県",
+      "births": 4314,
+      "univ_rate": 54.7,
+      "wage": 301.6,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "山梨県",
+      "births": 4016,
+      "univ_rate": 78.1,
+      "wage": 317.3,
+      "area": "地方",
+      "note": "大学進学率は広域通信制高校（本校所在地で集計）の卒業生が多く含まれ、実態より高く出ている可能性あり",
+      "unverified": false
+    },
+    {
+      "pref": "長野県",
+      "births": 9875,
+      "univ_rate": 50.9,
+      "wage": 308.9,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "岐阜県",
+      "births": 9351,
+      "univ_rate": 52.4,
+      "wage": 311.8,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "静岡県",
+      "births": 17092,
+      "univ_rate": 51.1,
+      "wage": 314.5,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "愛知県",
+      "births": 44290,
+      "univ_rate": 56.1,
+      "wage": 341.6,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "三重県",
+      "births": 8792,
+      "univ_rate": 48.0,
+      "wage": 321.1,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "滋賀県",
+      "births": 8708,
+      "univ_rate": 51.4,
+      "wage": 327.0,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "京都府",
+      "births": 12677,
+      "univ_rate": 71.6,
+      "wage": 337.4,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "大阪府",
+      "births": 52598,
+      "univ_rate": 62.3,
+      "wage": 348.9,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "兵庫県",
+      "births": 30110,
+      "univ_rate": 59.0,
+      "wage": 334.9,
+      "area": "大都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "奈良県",
+      "births": 6409,
+      "univ_rate": 62.6,
+      "wage": 321.8,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "和歌山県",
+      "births": 4246,
+      "univ_rate": 52.5,
+      "wage": 301.9,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "鳥取県",
+      "births": 2973,
+      "univ_rate": 46.7,
+      "wage": 278.7,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "島根県",
+      "births": 3339,
+      "univ_rate": 47.2,
+      "wage": 282.6,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "岡山県",
+      "births": 10426,
+      "univ_rate": 56.4,
+      "wage": 300.6,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "広島県",
+      "births": 15238,
+      "univ_rate": 59.3,
+      "wage": 320.2,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "山口県",
+      "births": 6401,
+      "univ_rate": 44.8,
+      "wage": 306.7,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "徳島県",
+      "births": 3527,
+      "univ_rate": 50.3,
+      "wage": 305.9,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "香川県",
+      "births": 5103,
+      "univ_rate": 57.1,
+      "wage": 310.1,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "愛媛県",
+      "births": 6422,
+      "univ_rate": 53.2,
+      "wage": 290.8,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "高知県",
+      "births": 3079,
+      "univ_rate": 50.4,
+      "wage": 285.8,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "福岡県",
+      "births": 31710,
+      "univ_rate": 50.3,
+      "wage": 314.3,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "佐賀県",
+      "births": 4611,
+      "univ_rate": 44.2,
+      "wage": 279.7,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "長崎県",
+      "births": 6846,
+      "univ_rate": 43.4,
+      "wage": 284.6,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "熊本県",
+      "births": 10193,
+      "univ_rate": 45.7,
+      "wage": 291.0,
+      "area": "地方都市",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "大分県",
+      "births": 5666,
+      "univ_rate": 43.3,
+      "wage": 295.2,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "宮崎県",
+      "births": 5923,
+      "univ_rate": 41.3,
+      "wage": 268.3,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "鹿児島県",
+      "births": 8661,
+      "univ_rate": 44.6,
+      "wage": 289.3,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    },
+    {
+      "pref": "沖縄県",
+      "births": 11511,
+      "univ_rate": 52.6,
+      "wage": 277.4,
+      "area": "地方",
+      "note": "",
+      "unverified": false
+    }
+  ]
+}

@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120617">
+<title>大逆転人生</title>
+<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="theme.css?v=17">
+</head>
+<body>
+<div id="app">
+
+<!-- タイトル -->
+<section id="home" class="screen">
+  <div class="hero">
+    <img class="heroimg" src="img/title.jpg" alt="" onerror="this.remove()">
+    <h1 class="logo">大逆転<span>人生</span></h1>
+    <p class="tag">その人生、何％？ ── 統計が決めるガチ人生すごろく</p>
+  </div>
+  <div class="panel col">
+    <button class="go" id="bParty">▶ みんなで人生を始める</button>
+    <p class="small">友達はアプリなし・ネットなしで参加できます（同じWi-Fiかテザリング）。CPUを入れて1人でも遊べます。</p>
+    <button class="go alt" id="bResume" hidden>▶ 続きから</button>
+    <button class="sub" id="bAbout">このゲームについて・出典</button>
+  </div>
+</section>
+
+<!-- 部屋（参加者の準備） -->
+<section id="setup" class="screen" hidden>
+  <header class="bar"><button class="hb" id="bSetupBack">←</button><b>部屋を作る</b></header>
+  <div class="panel" id="qrPanel">
+    <div class="qrrow"><div id="qr"></div>
+      <div><b>友達はQRコードを読んで参加</b><p class="small" id="qrUrl"></p><p class="small" id="qrNote"></p>
+        <button class="sub" id="bIp" hidden>別のアドレス</button></div></div>
+  </div>
+  <div class="panel">
+    <h3>参加する人（最大6人）</h3>
+    <div class="list" id="setupList"></div>
+    <div class="row"><button class="sub" id="bAddCpu">＋ CPU</button><button class="sub" id="bAddLocal">＋ この端末で遊ぶ人</button></div>
+  </div>
+  <div class="panel">
+    <h3>ルール</h3>
+    <div class="rr"><b>ゲームの長さ</b><div class="seg" data-k="len"><button data-v="party">パーティー（約20分・大人から）</button><button data-v="short">短い（約25分）</button><button data-v="normal">ふつう（約45分）</button><button data-v="long">長い（約65分）</button></div></div>
+    <p class="small">時間は4人で遊んだときの目安。短いほどマスが少なく、予想は大事な場面だけになります。</p>
+    <div class="rr"><b>若いうちの死亡</b><div class="seg" data-k="death"><button data-v="soft">なし（65歳から）</button><button data-v="real">あり（ガチ）</button></div></div>
+    <div class="rr"><b>運命の予想</b><div class="seg" data-k="pred"><button data-v="1">あり</button><button data-v="0">なし</button></div></div>
+  </div>
+  <button class="go" id="bStart">人生、開幕!!</button>
+</section>
+
+<!-- ゲーム -->
+<section id="game" class="screen" hidden>
+  <header class="bar gbar"><b class="logo sm">大逆転<span>人生</span></b><span id="gInfo" class="small"></span><button class="hb" id="bMenu">≡</button></header>
+  <div id="pStrip" class="pstrip"></div>
+  <div id="boardWrap" class="boardwrap mapwrap"></div>
+  <div id="dock" class="dock"></div>
+  <div id="evLayer" class="evlayer" hidden><div id="evCard" class="evcard"></div></div>
+  <div id="dice" class="dicefx" hidden></div>
+</section>
+
+<!-- 結果 -->
+<section id="over" class="screen" hidden>
+  <header class="bar"><b>人生 大決算!!</b></header>
+  <div id="overBody"></div>
+  <button class="go" id="bAgain">タイトルへ</button>
+</section>
+
+<!-- 小窓 -->
+<div id="modal" class="modal" hidden><div class="panel mbody" id="modalBody"></div></div>
+<div id="toast" class="toast" hidden></div>
+</div>
+
+<script src="qr.js"></script>
+<script src="pref.js?v=17"></script>
+<script src="data.js?v=18"></script>
+<script src="kids.js?v=17"></script>
+<script src="extra.js?v=17"></script>
+<script src="choice.js?v=17"></script>
+<script src="party.js?v=18"></script>
+<script src="core.js?v=18"></script>
+<script src="map.js?v=17"></script>
+<script src="card.js?v=17"></script>
+<script src="fx.js?v=17"></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { BOARD, KIND, JOBS, EDU, FAMILY, CARDS, CARD_IDS, GOALS, SRC, fm } = window.JD;
+const JC = window.JC;
+const { AVATARS, AV_EMO, BONUS, COLORS, CPU_NAMES, H, MAX, SAVE_KEY, actorOf, advanceCur, afterEvents, ageInt, ageOf, awards, bump, cfg, choose, cpuChoice, cpuDie, cpuPick, cpuPredict, curP, diceOpts, doRoll, endPredict, endTurn, flowOf, gameOver, gauss, gifts, goMove, isChild, land, landAt, loadSave, netWorth, newPlayer, nextNode, nodeNext, nodeView, overMsg, pById, passYears, pensionOf, pickNum, pickTargets, pimg, plog, predict, predictorsFor, prepNode, ptView, pushMore, quickScore, reroll, resolve, resume, rnd, rollFaces, salaryOf, save, scoreOf, sexEmo, showRoll, spin, startGame, startTurn, statusOf, tagN, takeHome, useCardNow, workAfterBirth } = JC;
+const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+const capPlugin = name => !IS_APP ? null : ((window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin(name) : null));
+const LS = capPlugin('LocalServer');
+/* ═════════ 表示の小物 ═════════ */
+function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2600); }
+function show(id) { document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); }
+function avHtml(img, col, cls = '', emo = '👶') {
+  return `<span class="av ${cls}" style="--pc:${col}">${img ? `<img src="${esc(img)}" alt="" onerror="this.replaceWith(document.createTextNode('${emo}'))">` : emo}</span>`;
+}
+/* ═════════ 描画 ═════════ */
+function renderBoard() {
+  if (!JC.G) return;
+  const cp = JC.G.players[JC.G.cur];
+  JMap.render($('#boardWrap'), { board: BOARD, kind: KIND, focus: JC.G.phase === 'over' ? null : cp.pos,
+    tokens: JC.G.players.map((p, k) => ({ id: p.id, pos: p.pos, img: pimg(p), emo: sexEmo(p.sex), col: COLORS[k], now: p === cp && JC.G.phase !== 'over', fin: p.finished })) });
+}
+function renderStrip() {
+  if (!JC.G) return;
+  $('#pStrip').innerHTML = JC.G.players.map((p, k) => `
+    <div class="pc${JC.G.cur === k && JC.G.phase !== 'over' ? ' on' : ''}${p.finished ? ' fin' : ''}" style="--pc:${COLORS[k]}">
+      ${avHtml(pimg(p), COLORS[k], '', sexEmo(p.sex))}
+      <div class="pi"><b>${esc(p.name)}${p.cpu ? '<i>CPU</i>' : ''}</b>
+        <span>${p.finished ? (p.alive ? `🏁 ${p.lifespan}歳` : `🕯️ ${p.lifespan}歳`) : `${ageInt(p)}歳`} · ${fm(netWorth(p))}</span>
+        <span class="st">${esc(statusOf(p))}</span>
+        <span class="meters"><i class="mh" style="--v:${p.health}%" title="健康"></i><em title="幸福度">😊${p.happy}</em><em title="年収">💴${fm(salaryOf(p))}</em>${JC.G.cfg.len === 'party' ? `<em title="今の点数の目安（目標・ボーナス賞は最後に発表）">🏆${Math.round(quickScore(p))}点</em>` : ''}</span>${p.stats ? `<span class="sts">${JD.statLine(p)}${(p.dice || []).length ? ` · ${p.dice.map(d => JD.DICE[d].icon).join('')}` : ''}</span>` : ''}</div>
+    </div>`).join('');
+  const els = $('#pStrip').children;
+  FX.ranks(JC.G.players.map((p, k) => ({ id: p.id, name: p.name, score: quickScore(p), nw: netWorth(p), el: els[k] })), JC.G.round >= 2 && JC.G.phase !== 'over');
+}
+function render() {
+  if (!JC.G) return;
+  renderStrip(); renderBoard(); renderDock(); renderEvent(); sync();
+  $('#gInfo').textContent = JC.G.phase === 'over' ? '' : `${JC.G.round}周目`;
+}
+function canHostAct(p) { return p && (p.host || p.local || (p.remote && !(PT.clients[p.remote] || {}).alive)); }
+function renderDock() {
+  const d = $('#dock');
+  if (!JC.G || JC.G.phase === 'over') return d.innerHTML = '';
+  const p = curP();
+  const who = `<span class="who" style="--pc:${COLORS[JC.G.cur]}">${avHtml(pimg(p), COLORS[JC.G.cur], '', sexEmo(p.sex))}<b>${esc(p.name)}</b>の番</span>`;
+  let main = '';
+  let dk2 = '';
+  if (JC.G.phase === 'roll') {
+    FX.turn(JC.G.round + ':' + JC.G.cur, p.name, COLORS[JC.G.cur], pimg(p), !!p.host && JC.G.players.filter(x => x.host || x.local).length === 1);
+    const can = !p.cpu && (canHostAct(p) || p.host || p.local);
+    if (p.cpu) main = '<span class="small">考えています…</span>';
+    else if (can) main = `<button class="go roll" data-a="roll" data-d="d6">🎲 運命のサイコロを振れ！</button>`;
+    else main = `<span class="small">${esc(p.name)}さんのスマホで振ります</span> <button class="sub" data-a="roll" data-d="d6">代わりに振る</button>`;
+    if (can) dk2 = diceOpts(p).filter(d => d !== 'd6').map(d => `<button class="card dbtn" data-a="roll" data-d="${d}" title="${esc(JD.DICE[d].d)}">${JD.DICE[d].icon} ${esc(JD.DICE[d].n)}</button>`).join('');
+  } else if (JC.G.phase === 'pick') {
+    const can = !p.cpu && (canHostAct(p) || p.host || p.local);
+    main = can ? '<span class="small">🎯 何マス進む？</span>' : `<span class="small">${esc(p.name)}さんが進む数を選んでいます…</span>`;
+    if (can) dk2 = pickBtns(p);
+  } else if (JC.G.phase === 'rolled') {
+    main = `<span class="dnum">${(JD.DICE[JC.G.die] || JD.DICE.d6).icon} ${JC.G.dice}${JC.G.zoro ? ' ゾロ目！' : ''}</span>` + (p.cards.includes('reroll') && !p.cpu ? `<button class="go" data-a="go">進む</button><button class="sub" data-a="reroll">🔁 振り直す</button>` : '');
+  } else if (JC.G.phase === 'move') main = `<span class="dnum">🎲 ${JC.G.dice}</span><span class="small">進んでいます…</span>`;
+  if (JC.G.cfg.len === 'party' && JC.G.phase !== 'move') { const k = JC.toStop(p); if (k > 0) main += `<span class="small tostop">📅 次の止まるマスまで あと${k}マス</span>`; }
+  const mine = (p.host || p.local) && JC.G.phase === 'roll' ? p.cards.filter(c => CARDS[c].now).map(c => `<button class="card" data-a="card" data-c="${c}">${CARDS[c].icon} ${esc(CARDS[c].n)}</button>`).join('') : '';
+  const host = JC.G.players.find(x => x.host);
+  const sec = host ? `<button class="sub" data-a="mine">あなたの目標・カード</button>` : '';
+  d.innerHTML = `<div class="dk1">${who}${main}</div>${dk2 ? `<div class="dk2">${dk2}</div>` : ''}${mine ? `<div class="dk2">${mine}</div>` : ''}<div class="dk3">${sec}<button class="sub" data-a="log">できごと</button></div>`;
+}
+const pickBtns = p => pickTargets(p).map(t => `<button class="card pk" data-a="pick" data-k="${t.k}"><b>${t.k}</b> ${t.icon}${esc(t.n)}</button>`).join('');
+
+/* ─── イベントのカード（ホストとゲストで同じ形） ─── */
+let predSel = null, predEid = 0;   // この端末で、いま予想を入れている人
+function renderEvent() {
+  const L = $('#evLayer');
+  const n = JC.G && JC.G.node;
+  if (!n || n.np === 'done') { L.hidden = true; FX.onEvent(null); return; }
+  L.hidden = false;
+  const a = actorOf(n);
+  const hostCan = !a ? true : canHostAct(a);
+  const hostPl = JC.G.players.find(p => p.host);
+  const v = nodeView(n, a && hostCan ? a.id : (hostPl ? hostPl.id : ''));   // 秘密の目標は本人が見られる画面だけに
+  const card = $('#evCard');
+  const key = JC.G.seq + ':' + n.np;
+  if (card.dataset.k === key && n.np !== 'predict') return;
+  card.dataset.k = key;
+  FX.onEvent(v, !!(a && a.host));
+  // この端末で予想する人（ホスト＋同じ端末で遊ぶ人）。だれの予想かを切りかえて押す
+  const who = n.np === 'predict' ? JC.G.players.filter(q => (q.host || q.local) && n.predictors.includes(q.id)) : [];
+  if (n.eid !== predEid) { predEid = n.eid; predSel = null; }   // 新しいイベントでは、まだ予想していない最初の人から
+  if (!who.some(q => q.id === predSel)) predSel = (who.find(q => JC.G.preds[q.id] == null) || who[0] || {}).id || null;
+  card.innerHTML = renderNodeCard(v, {
+    canChoose: n.np === 'choose' && (hostCan || (a && a.remote)),   // ホストはいつでも代わりに選べる
+    canPredict: n.np === 'predict' && who.length > 0,
+    myPred: predSel ? JC.G.preds[predSel] : null,
+    who: who.map(q => ({ id: q.id, name: q.name, col: COLORS[JC.G.players.indexOf(q)], k: JC.G.preds[q.id] ?? null, on: q.id === predSel })),
+    canNext: (n.np === 'info' || n.np === 'result') && (!a || !a.cpu),
+  });
+  card.classList.toggle('cpuwait', !!(a && a.remote && n.np === 'choose'));
+}
+setInterval(() => document.querySelectorAll('.cd[data-dl]').forEach(e => e.textContent = Math.max(0, Math.ceil((+e.dataset.dl - Date.now()) / 1000))), 250);
+function diceFx(faces, D) {
+  const e = $('#dice'); e.hidden = false;
+  const six = !D || (D.f.length === 6 && Math.max(...D.f) <= 6 && !D.mine);
+  e.innerHTML = faces.map(f => six && f >= 1 && f <= 6 ? `<span class="die">${'⚀⚁⚂⚃⚄⚅'[f - 1]}</span>` : `<span class="die num">${f}</span>`).join('');
+  e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
+  FX.dice(faces.reduce((a, b) => a + b, 0), JC.G && JC.G.zoro);
+  clearTimeout(diceFx.t); diceFx.t = setTimeout(() => e.hidden = true, 1100);
+}
+
+function renderOver() {
+  const rows = JC.G.result.map((r, i) => {
+    const p = r.p, s = r.s, k = JC.G.players.indexOf(p), g = GOALS[p.goal], albumOf = JC.albumOf;
+    return `<div class="orow${(r.rank || i + 1) === 1 ? ' win' : ''}" style="--pc:${COLORS[k]}">
+      <div class="orh"><span class="rk">${r.rank || i + 1}</span>${avHtml(pimg(p), COLORS[k], '', sexEmo(p.sex))}<b>${esc(p.name)}</b><span class="tot">${s.total}点</span></div>
+      <p class="small">${p.alive ? '🏁' : '🕯️'} ${p.lifespan}歳 · ${esc(statusOf(p))} · 純資産 ${fm(s.nw)}</p>
+      <div class="bd"><span>幸福 ${s.happy}</span><span>お金 ${s.money}</span><span>寿命 ${s.life}</span><span>目標 ${s.goal}</span><span>予想 ${s.pred}</span><span>ボーナス ${s.bonus}</span></div>
+      ${p.stats ? `<p class="small">${JD.statLine(p)}</p>` : ''}
+      <p class="small">秘密の目標：${esc(g ? g.n : '')}（${esc(g ? g.d : '')}）${s.goal ? ' ✅達成' : ' ❌'}</p>
+      ${JC.G.cfg.len === 'party' ? `<div class="album">${albumOf(p).map(x => `<div class="alb"><i>${x.icon}</i><b>${x.a}歳</b><span>${esc(x.t)}</span></div>`).join('')}</div>` : ''}
+      <details><summary>人生のあゆみ</summary><ol class="plog">${p.log.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>
+    </div>`;
+  }).join('');
+  $('#overBody').innerHTML = `<div class="panel"><h3>ボーナス賞 発表!!</h3><div class="aw">${JC.G.awards.map(a => `<span><b>${esc(a.t)}</b>${esc(a.n || '該当なし')}<i>${esc(a.v)}</i></span>`).join('')}</div></div>${rows}
+    <div class="panel small">得点 = 幸福度 ＋ お金（純資産の対数。お金は増えるほど幸せの伸びが小さくなる）＋ 寿命（75歳からの差×0.8）＋ 秘密の目標15点 ＋ 予想の得点 ＋ ボーナス賞（ゲーム開始時にランダムで4つ選ばれ、最後に発表。各10点）</div>`;
+  FX.reveal($('#overBody'));
+}
+
+/* ═════════ 入力 ═════════ */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
+  const a = b.dataset.a;
+  if (!JC.G) return;
+  const p = JC.G.phase !== 'over' ? curP() : null;
+  if (a === 'roll') doRoll(p.id, b.dataset.d || 'd6');
+  if (a === 'pick') pickNum(p.id, +b.dataset.k);
+  if (a === 'go') goMove(p.id);
+  if (a === 'reroll') reroll(p.id);
+  if (a === 'choose') choose(JC.G.seq, +b.dataset.i);
+  if (a === 'next') nodeNext(JC.G.seq);
+  if (a === 'pred' && predSel) {
+    predict(predSel, +b.dataset.i);
+    const n = JC.G.node;   // 次にまだ予想していない人へ自動で切りかえ
+    if (n && n.np === 'predict') { const nx = JC.G.players.find(q => (q.host || q.local) && n.predictors.includes(q.id) && JC.G.preds[q.id] == null); if (nx) { predSel = nx.id; renderEvent(); } }
+  }
+  if (a === 'predwho') { predSel = b.dataset.id; renderEvent(); }
+  if (a === 'card') useCardNow(p.id, b.dataset.c);
+  if (a === 'log') openModal(`<h3>できごと</h3><div class="glog">${JC.G.log.map(l => `<div><b style="color:${l.c}">${esc(l.n)}</b> ${esc(l.t)}</div>`).join('') || '<p class="small">まだありません</p>'}</div>`);
+  if (a === 'mine') openMine();
+});
+function openModal(h) { $('#modalBody').innerHTML = h + '<button class="go" onclick="this.closest(\'.modal\').hidden=true">閉じる</button>'; $('#modal').hidden = false; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') e.target.hidden = true; });
+function openMine() {
+  const locals = JC.G.players.filter(p => p.host || p.local);
+  openModal(locals.map(p => {
+    const g = GOALS[p.goal], f = flowOf(p);
+    return `<h3>${esc(p.name)}</h3><p><b>秘密の目標：</b>${g ? `${esc(g.n)} — ${esc(g.d)}（今のところ${JC.goalNow(p) ? '✅ 達成' : '未達成'}）` : 'まだ選んでいません'}</p>
+      <p class="small">年収 ${fm(salaryOf(p))} / 手取りの収入 ${fm(f.inc)}・支出 ${fm(f.out)}（1年）／ 現金 ${fm(p.cash)}・投資 ${fm(p.invest)}${p.debt ? `・奨学金 ${fm(p.debt)}` : ''}${p.loan.left ? `・ローン ${fm(p.loan.left)}` : ''}</p>
+      <p class="small">健康 ${p.health} / 幸福 ${p.happy}${p.smoke ? ' / 喫煙' : ''}${p.insCancer ? ' / がん保険' : ''}${p.quakeIns ? ' / 地震保険' : ''}</p>
+      <div class="life">${JD.lifeView(p, H).map(x => `<span>${x.icon}${x.n}<b>${esc(x.t)}</b></span>`).join('')}</div>
+      ${p.stats ? `<div class="stbars">${JD.statView(p).map(s => `<span>${s.icon}${s.n}<i style="--v:${s.v * 10}%"></i><b>${s.v}</b></span>`).join('')}</div>` : ''}
+      <p class="small">サイコロ：${diceOpts(p).map(d => `${JD.DICE[d].icon}${esc(JD.DICE[d].n)}`).join('・')}</p>
+      <div class="cards">${p.cards.map(c => `<span class="card"><b>${CARDS[c].icon} ${esc(CARDS[c].n)}</b><i>${esc(CARDS[c].d)}</i></span>`).join('') || '<span class="small">カードなし</span>'}</div>`;
+  }).join('<hr>'));
+}
+
+/* ═════════ 部屋の準備 ═════════ */
+let setupPlayers = []; // 部屋の参加者（ゲーム開始前）
+function hostName() { try { return localStorage.getItem('jo-name') || 'ホスト'; } catch { return 'ホスト'; } }
+function openSetup() {
+  if (!setupPlayers.some(p => p.host)) setupPlayers.unshift({ host: true, name: hostName(), img: (localStorage.getItem('jo-img') || 'av1'), sex: localStorage.getItem('jo-sex') || 'm', key: 'host' });
+  show('setup'); ptEnsure(); renderSetup();
+}
+function renderSetup() {
+  // 参加した友達を反映
+  const joined = Object.values(PT.clients).filter(c => c.joined);
+  joined.forEach(c => { if (!setupPlayers.some(p => p.remote === c.token)) setupPlayers.push({ remote: c.token, name: c.name, img: c.img, sex: c.sex, key: c.token }); });
+  setupPlayers.forEach(p => { if (p.remote) { const c = PT.clients[p.remote]; if (c) Object.assign(p, { name: c.name, img: c.img, sex: c.sex }); } });
+  setupPlayers = setupPlayers.filter(p => !p.remote || (PT.clients[p.remote] && PT.clients[p.remote].joined));
+  if (setupPlayers.length > MAX) setupPlayers.length = MAX;
+  $('#setupList').innerHTML = setupPlayers.map((p, i) => `
+    <div class="prow" style="--pc:${COLORS[i]}">${avHtml('', COLORS[i], '', sexEmo(p.sex))}
+      ${p.host || p.local ? `<input class="nm" data-k="${p.key}" value="${esc(p.name)}" maxlength="10">` : `<b>${esc(p.name)}</b>`}
+      <span class="tagx">${p.host ? 'あなた' : p.cpu ? 'CPU' : p.local ? 'この端末' : (PT.clients[p.remote]?.alive ? '📱参加中' : '📱オフライン')}</span>
+      <button class="sx" data-k="${p.key}">${p.sex === 'f' ? '女性' : '男性'}</button>
+      ${p.host ? '' : `<button class="del" data-k="${p.key}">×</button>`}
+    </div>`).join('') + `<p class="small">選べるのは性別だけ。生まれる場所・家庭・顔立ちは、すべて統計にもとづく運で決まります。</p>`;
+  document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(cfg[s.dataset.k]) === b.dataset.v)));
+  $('#bStart').disabled = setupPlayers.length < 2;
+  $('#bStart').textContent = setupPlayers.length < 2 ? '2人以上で開始できます（CPUも可）' : `${setupPlayers.length}人でゲーム開始`;
+  ptBroadcastRoom();
+}
+$('#setupList').addEventListener('click', e => {
+  const k = e.target.dataset.k; const p = setupPlayers.find(x => x.key === k); if (!p) return;
+  if (e.target.classList.contains('sx')) { p.sex = p.sex === 'f' ? 'm' : 'f'; if (p.host) localStorage.setItem('jo-sex', p.sex); if (p.remote) PT.clients[p.remote].sex = p.sex; }
+  if (e.target.classList.contains('avb')) { p.img = AVATARS[(AVATARS.indexOf(p.img) + 1) % AVATARS.length]; if (p.host) localStorage.setItem('jo-img', p.img); }
+  if (e.target.classList.contains('del')) { setupPlayers = setupPlayers.filter(x => x !== p); if (p.remote && PT.clients[p.remote]) { ptSend(p.remote, { t: 'kicked' }); delete PT.clients[p.remote]; } }
+  renderSetup();
+});
+$('#setupList').addEventListener('change', e => {
+  if (!e.target.classList.contains('nm')) return;
+  const p = setupPlayers.find(x => x.key === e.target.dataset.k); if (!p) return;
+  p.name = e.target.value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) || 'ホスト';
+  if (p.host) localStorage.setItem('jo-name', p.name);
+});
+document.querySelectorAll('.seg').forEach(s => s.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = b.dataset.v; cfg[s.dataset.k] = /^\d+$/.test(v) ? +v : v; renderSetup(); }));
+$('#bAddCpu').onclick = () => { if (setupPlayers.length >= MAX) return; const used = setupPlayers.map(p => p.name); const nm = CPU_NAMES.find(n => !used.includes(n)) || 'CPU'; setupPlayers.push({ cpu: true, name: nm, img: AVATARS[(setupPlayers.length * 3) % 8], sex: rnd() < .5 ? 'm' : 'f', key: 'c' + Math.random().toString(36).slice(2, 6) }); renderSetup(); };
+$('#bAddLocal').onclick = () => { if (setupPlayers.length >= MAX) return; setupPlayers.push({ local: true, name: 'プレイヤー' + (setupPlayers.length + 1), img: AVATARS[setupPlayers.length % 8], sex: 'm', key: 'l' + Math.random().toString(36).slice(2, 6) }); renderSetup(); };
+$('#bStart').onclick = () => { if (setupPlayers.length >= 2) { FX.reset(); FX.cutin({ title: '人生、開幕!!', sub: 'すべては運命のサイコロ次第', col: '#ff2d7a', big: true, ms: 1500 }); startGame(setupPlayers); } };
+$('#bParty').onclick = openSetup;
+$('#bSetupBack').onclick = () => { show('home'); };
+$('#bAgain').onclick = () => { JC.G = null; show('home'); homeInit(); ptBroadcastRoom(); };
+$('#bResume').onclick = () => { FX.reset(); resume(); };
+$('#bMenu').onclick = () => openModal(`<h3>メニュー</h3><button class="sub" id="mQr">友達のQRコードを表示</button> <button class="sub" id="mEnd">ゲームをやめる</button>
+  <p class="small">ゲームは手番ごとに自動で保存され、タイトルの「続きから」で再開できます。</p>`);
+document.addEventListener('click', e => {
+  if (e.target.id === 'mQr') { openModal(`<div id="qr2"></div><p class="small">${esc(PT.qrUrl)}</p>`); drawQr('#qr2'); }
+  if (e.target.id === 'mEnd') { if (confirm('ゲームをやめてタイトルに戻りますか？（保存した続きは残ります）')) { $('#modal').hidden = true; JC.G = null; show('home'); homeInit(); } }
+});
+$('#bAbout').onclick = () => openModal(`<h3>このゲームについて</h3>
+  <p>日本の公的統計などをもとに、人生のできごとが「確率」で起こるすごろくです。マスに止まると、その運命が何％で起きるかが表示され、ルーレットで決まります。</p>
+  <p class="small">数値は統計をゲーム用に簡略化した目安です。実際の個人の将来を予測するものではありません。お金を賭ける遊び方はしないでください。</p>
+  <h3>出典</h3><div class="small">${Object.values(SRC).filter(s => s.u).map(s => `<div>${esc(s.t)}</div>`).join('')}</div>`);
+
+/* ═════════ 友達と遊ぶ（ホスト側の通信） ═════════ */
+const PT = { on: false, room: '', port: 0, ips: [], ipIdx: 0, clients: {}, bc: null, listeners: [], qrUrl: '', iv: 0, syncT: 0, err: '' };
+function ptSendRaw(cid, obj) { const msg = JSON.stringify(obj); if (PT.bc) PT.bc.postMessage({ to: cid, msg }); else if (LS) LS.send({ id: cid, msg }).catch(() => {}); }
+function ptSend(token, obj) { const c = PT.clients[token]; if (c && c.cid && c.alive) ptSendRaw(c.cid, obj); }
+async function ptEnsure() {
+  if (PT.on) return renderQr();
+  Object.assign(PT, { on: true, clients: {}, room: Math.random().toString(36).slice(2, 8), err: '' });
+  if (IS_APP && LS) {
+    try {
+      const r = await LS.start({ port: 47900 });
+      PT.port = r.port; PT.ips = r.ips || [];
+      PT.listeners = [await LS.addListener('message', e => ptOnMsg(e.id, e.msg)), await LS.addListener('close', e => ptOnClose(e.id))];
+      LS.keepAwake({ on: true }).catch(() => {});
+    } catch (e) { PT.err = String((e && e.message) || e); }
+  } else if (window.BroadcastChannel) {
+    PT.bc = new BroadcastChannel('jo-' + PT.room);
+    PT.bc.onmessage = e => { const d = e.data; if (d && d.to === 'host') ptOnMsg(d.from, d.msg); };
+  }
+  clearInterval(PT.iv); PT.iv = setInterval(ptWatch, 2000);
+  renderQr();
+}
+function renderQr() {
+  let url;
+  if (IS_APP) url = PT.ips.length ? `http://${PT.ips[PT.ipIdx % PT.ips.length].ip}:${PT.port}/` : '';
+  else url = new URL('guest.html?bc=' + PT.room, location.href).href;   // パソコンで試すとき
+  PT.qrUrl = url;
+  $('#qrUrl').innerHTML = url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>` : '';
+  $('#qrNote').textContent = PT.err ? 'サーバーを起動できませんでした：' + PT.err : !url ? 'Wi-Fiにつなぐか、テザリングをオンにしてください' : IS_APP ? '同じWi-Fi、またはこのスマホのテザリングにつないでください。インターネットは不要です。' : 'テストモード：このパソコンの同じブラウザで開いてください。';
+  $('#bIp').hidden = PT.ips.length < 2;
+  drawQr('#qr');
+}
+function drawQr(sel) {
+  const el = $(sel); if (!el) return;
+  if (!PT.qrUrl || !window.qrcode) { el.innerHTML = ''; return; }
+  const q = qrcode(0, 'M'); q.addData(PT.qrUrl); q.make();
+  el.innerHTML = q.createSvgTag({ cellSize: 5, margin: 1, scalable: true });
+}
+$('#bIp').onclick = () => { PT.ipIdx++; renderQr(); };
+function ptOnMsg(cid, raw) {
+  let m; try { m = JSON.parse(raw); } catch { return; }
+  if (!m || typeof m.token !== 'string' || !PT.on) return;
+  let c = PT.clients[m.token];
+  if (!c) {
+    if (m.t !== 'hello' && m.t !== 'join') return;
+    c = PT.clients[m.token] = { token: m.token, cid, name: '', img: 'av1', sex: 'm', joined: false, alive: true, seen: Date.now() };
+  }
+  const wasOff = !c.alive;
+  c.cid = cid; c.alive = true; c.seen = Date.now();
+  if (wasOff && c.joined) { ptHello(c); refreshSetup(); }
+  if (m.t === 'hello') return ptHello(c);
+  if (m.t === 'ping') return ptSendRaw(cid, { t: 'pong' });
+  if (m.t === 'bye') return ptOnClose(cid);
+  if (m.t === 'join') {
+    const name = String(m.name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 10) || 'ゲスト';
+    const playing = JC.G && JC.G.phase !== 'over';
+    if (!c.joined) {
+      if (playing && !JC.G.players.some(p => p.remote === c.token)) { c.joined = true; Object.assign(c, { name, img: AVATARS.includes(m.img) ? m.img : 'av1', sex: m.sex === 'f' ? 'f' : 'm' }); ptSend(c.token, { t: 'room', joined: true, started: true, wait: true }); return; }
+      if (setupPlayers.length >= MAX) return ptSendRaw(cid, { t: 'full' });
+      c.joined = true; toast(`${name}さんが参加しました`);
+    }
+    Object.assign(c, { name, img: AVATARS.includes(m.img) ? m.img : 'av1', sex: m.sex === 'f' ? 'f' : 'm' });
+    refreshSetup(); return ptHello(c);
+  }
+  // ゲーム中の操作：その人の席を探す
+  if (!JC.G) return;
+  const p = JC.G.players.find(x => x.remote === c.token);
+  if (!p) return;
+  if (m.t === 'pred') {   // 予想はイベント番号（eid）で受けつける（ほかの人の予想で画面番号が進んでも取りこぼさない）
+    const n = JC.G.node; if (m.eid == null && n && m.seq === JC.G.seq) m.eid = n.eid;
+    const r = !n || n.eid !== m.eid ? { ok: false, why: 'このできごとの予想は終わりました' } : n.np !== 'predict' ? { ok: false, why: '予想の時間は終わりました' } : JC.G.preds[p.id] === +m.i ? { ok: true, dup: true } : predict(p.id, +m.i) ? { ok: true } : { ok: false, why: '予想できませんでした' };
+    return ptSend(c.token, Object.assign({ t: 'ack', a: 'pred' }, r));
+  }
+  if (m.seq !== JC.G.seq) return;   // それ以外の操作は、古い画面からなら無視
+  if (m.t === 'roll' && curP() === p) doRoll(p.id, typeof m.die === 'string' ? m.die : 'd6');
+  if (m.t === 'pick' && curP() === p) pickNum(p.id, +m.k);
+  if (m.t === 'go' && curP() === p) goMove(p.id);
+  if (m.t === 'reroll' && curP() === p) reroll(p.id);
+  if (m.t === 'choose' && JC.G.node && actorOf(JC.G.node) === p) choose(JC.G.seq, +m.i);
+  if (m.t === 'next' && JC.G.node && actorOf(JC.G.node) === p) nodeNext(JC.G.seq);
+  if (m.t === 'card' && typeof m.c === 'string') useCardNow(p.id, m.c);
+}
+function refreshSetup() { if (!$('#setup').hidden) renderSetup(); else ptBroadcastRoom(); if (JC.G) renderStrip(); }
+function ptHello(c) {
+  if (JC.G && JC.G.phase === 'over' && JC.G.players.some(p => p.remote === c.token)) return ptSend(c.token, overMsg());
+  if (JC.G && JC.G.players.some(p => p.remote === c.token)) return ptSend(c.token, { t: 'state', v: ptView(c) });
+  ptSend(c.token, { t: 'room', joined: c.joined, started: !!JC.G, players: setupPlayers.map((p, i) => ({ name: p.name, img: '', sex: p.sex, col: COLORS[i], cpu: !!p.cpu })) });
+}
+function ptOnClose(cid) { const c = Object.values(PT.clients).find(x => x.cid === cid); if (!c) return; c.alive = false; if (!c.joined) delete PT.clients[c.token]; refreshSetup(); }
+function ptWatch() {
+  if (!PT.on) return;
+  const now = Date.now(); let ch = false;
+  Object.values(PT.clients).forEach(c => { if (c.alive && now - c.seen > 14000) { c.alive = false; ch = true; } });
+  if (ch) { refreshSetup(); if (JC.G) render(); }
+  if (IS_APP && LS) LS.addresses().then(r => {
+    const ips = (r && r.ips) || [], key = ips.map(x => x.ip).join(), old = PT.ips.map(x => x.ip).join();
+    if (key === old) return; PT.ips = ips; PT.ipIdx = 0; renderQr(); if (old && ips.length) toast('つながり方が変わったので、QRコードを作り直しました');
+  }).catch(() => {});
+}
+function ptBroadcastRoom() { Object.values(PT.clients).forEach(c => { if (!JC.G || !JC.G.players.some(p => p.remote === c.token)) ptHello(c); }); }
+function sync() {
+  if (!PT.on || !JC.G) return;
+  clearTimeout(PT.syncT);
+  PT.syncT = setTimeout(() => {
+    if (!JC.G) return;
+    Object.values(PT.clients).forEach(c => {
+      if (!JC.G.players.some(p => p.remote === c.token)) return;
+      ptSend(c.token, JC.G.phase === 'over' ? overMsg() : { t: 'state', v: ptView(c) });
+    });
+  }, 120);
+}
+
+
+/* ═════════ ルール本体（core.js）に画面と保存をつなぐ ═════════ */
+Object.assign(JC.UI, { toast, show, render, renderBoard, renderStrip, renderOver, sync, diceFx, ptEnsure: () => ptEnsure(),
+  store: { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} }, del: k => { try { localStorage.removeItem(k); } catch (e) {} } } });
+
+/* ═════════ はじまり ═════════ */
+function homeInit() { $('#bResume').hidden = !loadSave(); }
+homeInit();
+// テスト用の入口（自動テストから中身を見るため）
+window.__JO = { get G() { return JC.G; }, get PT() { return PT; }, setRng: JC.setRng, cfg, setupPlayers: () => setupPlayers, H, flowOf, netWorth, salaryOf, pimg, render: () => render() };
+})();
+</script>
+<script src="test.js?v=19"></script>
+</body>
+</html>

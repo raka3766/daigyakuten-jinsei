@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#120617">
+<title>大逆転人生 · 参加</title>
+<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="theme.css?v=17">
+<style>
+.gh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.gh .logo.sm{margin-right:auto}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--good)}.dot.off{background:var(--bad)}
+.me{display:flex;gap:10px;align-items:center}
+.me .av{width:52px;height:52px;font-size:30px}
+.me b{font-size:18px}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px;margin-top:8px}
+.stat span{color:var(--muted)}
+#vWait b#wTitle{font-family:var(--hd);font-size:20px}
+.me b{font-family:var(--hd);font-weight:400}
+.stat em{font-style:normal;font-weight:800;text-align:right}
+.track{position:relative;height:46px;margin:6px 4px 0}
+.track .ln{position:absolute;left:0;right:0;top:20px;height:6px;border-radius:3px;background:linear-gradient(90deg,#7a8cff,#3b82f6 15%,#22c55e 40%,#f59e0b 65%,#ef4444 85%,#ffd36b)}
+.track .tp{position:absolute;top:6px;transform:translateX(-50%);transition:left .3s}
+.track .tp .av{width:26px;height:26px;font-size:15px}
+.track .ages{position:absolute;left:0;right:0;top:30px;display:flex;justify-content:space-between;font-size:10px;color:var(--muted)}
+.bigroll{width:100%;height:64px;font-size:20px}
+.avs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.avs button{border:3px solid transparent;border-radius:50%;padding:0;background:none;aspect-ratio:1}
+.avs button.on{border-color:var(--acc)}
+.avs .av{width:100%;height:100%;font-size:34px;border-width:0}
+input.name{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);padding:0 14px;font-size:17px;background:#fff}
+.turn{font-weight:800;text-align:center}
+.plist{display:grid;gap:5px}
+.plist .prow span{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="gh"><b class="logo sm">大逆転<span>人生</span></b><span class="dot off" id="dot"></span></header>
+
+  <section id="vJoin" hidden>
+    <div class="panel col">
+      <b>名前（10文字まで）</b>
+      <input class="name" id="nm" maxlength="10" placeholder="なまえ">
+      <b>性別</b>
+      <div class="seg" id="sex"><button data-v="m">男性</button><button data-v="f">女性</button></div>
+      <p class="small">選べるのは性別だけ。生まれる場所・家庭・顔立ちは、統計にもとづく運で決まります。</p>
+      <button class="go" id="bJoin">▶ 人生に参加する</button>
+    </div>
+  </section>
+
+  <section id="vWait" hidden>
+    <div class="panel col">
+      <b id="wTitle">参加完了!!</b>
+      <p class="small" id="wNote">ホストがゲームを始めるのを待っています。</p>
+      <div class="plist" id="wList"></div>
+      <button class="sub" id="bEdit">名前・性別を変える</button>
+    </div>
+  </section>
+
+  <section id="vGame" hidden class="col">
+    <div class="panel">
+      <div class="me" id="me"></div>
+      <div class="stat" id="stat"></div>
+    </div>
+    <div class="panel" id="turnBox"></div>
+    <div class="panel"><b>みんなの人生</b><div class="gmap mapwrap" id="gmap"></div><div class="plist" id="plist" style="margin-top:8px"></div></div>
+    <div class="panel"><b>ステータス</b><div class="life" id="life"></div><div class="stbars" id="stats"></div><b style="display:block;margin-top:8px">サイコロ</b><div class="small" id="mydice"></div></div>
+    <div class="panel"><b>秘密の目標</b><p id="goal"></p><b style="display:block;margin-top:8px">人生カード</b><div class="cards" id="cards"></div></div>
+    <div class="panel"><b>あなたのあゆみ</b><ol class="plog" id="mylog"></ol></div>
+  </section>
+
+  <section id="vOver" hidden class="col"><div id="overBody"></div></section>
+  <section id="vMsg" hidden><div class="panel"><b id="msgT"></b><p class="small" id="msgD"></p></div></section>
+
+  <div id="evLayer" class="evlayer" hidden><div id="evCard" class="evcard"></div></div>
+  <div id="dice" class="dicefx" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+</div>
+<script src="data.js?v=18"></script>
+<script src="map.js?v=12"></script>
+<script src="card.js?v=17"></script>
+<script src="fx.js?v=17"></script>
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AVATARS = ['av1', 'av2', 'av3', 'av4', 'av5', 'av6', 'av7', 'av8'];
+const AV_EMO = { av1: '🧑', av2: '👩', av3: '🧔', av4: '👧', av5: '👨‍🦱', av6: '👩‍🦰', av7: '🧑‍🎤', av8: '👨‍💼' };
+const sexEmo = s => s === 'f' ? '👧' : '👦';
+const avHtml = (img, col, sex) => `<span class="av" style="--pc:${col || '#ccc'}">${img ? `<img src="${esc(img)}" alt="">` : sexEmo(sex)}</span>`;
+const fm = v => { const a = Math.abs(Math.round(v)); return (v < 0 ? '-' : '') + (a >= 10000 ? (a / 10000).toFixed(2).replace(/\.?0+$/, '') + '億' : a.toLocaleString()) + '万円'; };
+
+/* ─── 接続（Chip by Chip と同じ仕組み） ─── */
+const q = new URLSearchParams(location.search), BC = q.get('bc');
+const store = BC ? sessionStorage : localStorage;
+const TKEY = 'jo-token' + (BC && window.name ? '-' + window.name : '');
+const token = (() => { let k = store.getItem(TKEY); if (!k) { k = Math.random().toString(36).slice(2) + Date.now().toString(36); store.setItem(TKEY, k); } return k; })();
+let ws = null, bc = null, connected = false, ended = false, V = null, joined = false;
+function send(m) {
+  m.token = token; const s = JSON.stringify(m);
+  if (bc) bc.postMessage({ from: token, to: 'host', msg: s });
+  else if (ws && ws.readyState === 1) ws.send(s);
+}
+function connect() {
+  if (ended) return;
+  if (BC) {
+    bc = new BroadcastChannel('jo-' + BC);
+    bc.onmessage = e => { const d = e.data; if (d && d.to === token) { try { onMsg(JSON.parse(d.msg)); } catch (er) { console.error(er); } } };
+    connected = true; setConn(); send({ t: 'hello' }); return;
+  }
+  try { ws = new WebSocket(`ws://${location.host}/ws`); } catch { return setTimeout(connect, 2000); }
+  ws.onopen = () => { connected = true; setConn(); send({ t: 'hello' }); };
+  ws.onmessage = e => { try { onMsg(JSON.parse(e.data)); } catch {} };
+  ws.onclose = () => { connected = false; setConn(); if (!ended) setTimeout(connect, 1500); };
+  ws.onerror = () => { try { ws.close(); } catch {} };
+}
+function setConn() { $('#dot').classList.toggle('off', !connected); }
+setInterval(() => { if (connected) send({ t: 'ping' }); }, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !BC && (!ws || ws.readyState > 1)) connect(); });
+window.addEventListener('pagehide', () => { if (!BC) send({ t: 'bye' }); });
+
+/* ─── 参加 ─── */
+let myImg = 'av1', mySex = store.getItem('jo-sex') || 'm';
+$('#nm').value = store.getItem('jo-name') || '';
+function renderJoin() {
+  $('#sex').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === mySex));
+}
+$('#sex').onclick = e => { const b = e.target.closest('button'); if (b) { mySex = b.dataset.v; renderJoin(); } };
+$('#bJoin').onclick = () => {
+  const name = $('#nm').value.trim().slice(0, 10);
+  if (!name) return toast('名前を入れてください');
+  store.setItem('jo-name', name); store.setItem('jo-sex', mySex);
+  send({ t: 'join', name, img: myImg, sex: mySex });
+};
+$('#bEdit').onclick = () => view('vJoin');
+function view(id) { ['vJoin', 'vWait', 'vGame', 'vOver', 'vMsg'].forEach(v => $('#' + v).hidden = v !== id); if (id !== 'vGame') $('#evLayer').hidden = true; }
+function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2400); }
+
+/* ─── 受信 ─── */
+function onMsg(m) {
+  if (m.t === 'pong') return;
+  if (m.t === 'ack') { if (!m.ok && m.why) toast(m.why); return; }   // 予想が受けつけられなかったときは理由を出す
+  if (m.t === 'room') {
+    joined = m.joined;
+    if (!m.joined) { renderJoin(); return view('vJoin'); }
+    view('vWait');
+    $('#wTitle').textContent = m.wait ? '次のゲームから参加します' : '参加完了!!';
+    $('#wNote').textContent = m.wait ? 'いまのゲームが終わるまでお待ちください。' : 'ホストがゲームを始めるのを待っています。';
+    $('#wList').innerHTML = (m.players || []).map(p => `<div class="prow" style="--pc:${p.col}">${avHtml(p.img, p.col, p.sex)}<b>${esc(p.name)}</b>${p.cpu ? '<span>CPU</span>' : ''}</div>`).join('');
+    return;
+  }
+  if (m.t === 'state') { V = m.v; return renderGame(); }
+  if (m.t === 'over') return renderOver(m);
+  if (m.t === 'closed') { ended = true; return msg('部屋が閉じられました', 'またホストのQRコードから参加してください。'); }
+  if (m.t === 'full') { ended = true; return msg('満員です', '1部屋6人までです。'); }
+  if (m.t === 'kicked') { ended = true; return msg('退出しました', ''); }
+}
+function msg(t, d) { $('#msgT').textContent = t; $('#msgD').textContent = d; view('vMsg'); }
+
+/* ─── ゲーム画面 ─── */
+function renderGame() {
+  view('vGame');
+  const v = V, me = v.players[v.me], my = v.my;
+  if (v.len && JD.BOARD.ver !== v.len) JD.buildBoard(v.len);   // ゲームの長さで盤面が変わる
+  $('#me').innerHTML = `${avHtml(me.img, me.col, me.sex)}<div><b>${esc(me.name)}</b><div class="small">${me.fin ? (me.alive ? `🏁 ${me.life}歳まで生きた` : `🕯️ ${me.life}歳で亡くなった`) : `${me.age}歳`} · ${esc(me.st)}</div></div>`;
+  $('#stat').innerHTML = [
+    ['純資産', fm(me.nw)], ['年収（額面）', fm(my.salary)], ['1年の収入（手取り）', fm(my.inc)], ['1年の支出', fm(my.out)],
+    ['現金', fm(my.cash)], ['投資', fm(my.invest) + (my.yearly ? `（年${my.yearly}万積立）` : '')],
+    ...(my.debt ? [['奨学金の残り', fm(my.debt)]] : []), ...(my.loan ? [['住宅ローン', fm(my.loan)]] : []),
+    ['健康', `<i class="mh" style="--v:${my.health}%"></i> ${my.health}`], ['幸福度', '😊 ' + my.happy],
+  ].map(([a, b]) => `<span>${a}</span><em>${b}</em>`).join('') + (my.smoke || my.insC || my.insQ ? `<span>そのほか</span><em>${[my.smoke && '喫煙', my.insC && 'がん保険', my.insQ && '地震保険'].filter(Boolean).join('・')}</em>` : '');
+  // 手番
+  const cur = v.players[v.cur];
+  let t = '';
+  const DI = k => (JD.DICE[k] || JD.DICE.d6);
+  if (v.phase === 'roll') t = v.canRoll ? `<button class="go bigroll" data-a="roll" data-d="d6">🎲 運命のサイコロを振れ！</button>` + (my.dice.length > 1 ? `<div class="dk2">${my.dice.filter(d => d.k !== 'd6').map(d => `<button class="card dbtn" data-a="roll" data-d="${d.k}">${d.icon} ${esc(d.n)}<i>${esc(d.d)}</i></button>`).join('')}</div>` : '') : `<p class="turn">${esc(cur.name)}さんの番です</p>`;
+  else if (v.phase === 'pick') t = v.canPick ? `<p class="turn">🎯 何マス進む？</p><div class="dk2">${v.picks.map(x => `<button class="card pk" data-a="pick" data-k="${x.k}"><b>${x.k}</b> ${x.icon}${esc(x.n)}</button>`).join('')}</div>` : `<p class="turn">${esc(cur.name)}さんが進む数を選んでいます</p>`;
+  else if (v.phase === 'rolled') t = `<p class="turn">${DI(v.die).icon} ${v.dice}${v.zoro ? ' ゾロ目！' : ''}</p>` + (v.canGo ? `<div class="row"><button class="go" data-a="go" style="flex:1">進む</button><button class="sub" data-a="reroll">🔁 振り直す</button></div>` : '');
+  else if (v.phase === 'move') t = `<p class="turn">${esc(cur.name)}さんが ${v.dice} マス進んでいます</p>`;
+  else t = `<p class="turn">${esc(cur.name)}さんの番 · ${v.round}周目</p>`;
+  if (v.party && v.toStop > 0 && v.phase !== 'move') t += `<p class="small tostop">📅 あなたの次の止まるマスまで あと${v.toStop}マス</p>`;
+  const nowCards = v.canRoll ? my.cards.filter(c => c.now).map(c => `<button class="card" data-a="card" data-c="${c.k}">${c.icon} ${esc(c.n)}を使う</button>`).join('') : '';
+  $('#turnBox').innerHTML = t + (nowCards ? `<div class="row">${nowCards}</div>` : '') + (my.skip ? '<p class="small">療養中：次の番は休み</p>' : '');
+  // 盤面の進み具合
+  JMap.render($('#gmap'), { board: JD.BOARD, kind: JD.KIND, focus: v.phase === 'move' || v.phase === 'roll' || v.phase === 'rolled' ? cur.pos : me.pos,
+    tokens: v.players.map((p, k) => ({ id: p.id || k, pos: p.pos, img: p.img, emo: sexEmo(p.sex), col: p.col, now: k === v.cur, fin: p.fin, me: k === v.me })) });
+  $('#plist').innerHTML = v.players.map((p, k) => `<div class="prow" style="--pc:${p.col}">${avHtml(p.img, p.col, p.sex)}<b>${esc(p.name)}</b><span>${p.fin ? `${p.alive ? '🏁' : '🕯️'}${p.life}歳` : p.age + '歳'} · ${fm(p.nw)} · 😊${p.happy}${p.pay ? ` · 💴${fm(p.pay)}` : ''}${v.party ? ` · 🏆${Math.round(p.score)}点` : ''}</span></div>`).join('');
+  $('#stats').innerHTML = my.stats ? my.stats.map(s => `<span>${s.icon}${s.n}<i style="--v:${s.v * 10}%"></i><b>${s.v}</b></span>`).join('') : '<span class="small">生まれたときに決まります</span>';
+  $('#life').innerHTML = (my.life || []).map(x => `<span>${x.icon}${x.n}<b>${esc(x.t)}</b></span>`).join('');
+  $('#mydice').innerHTML = my.dice.map(d => `${d.icon} ${esc(d.n)}（${esc(d.d)}）`).join('<br>');
+  $('#goal').innerHTML = !my.goal.n ? 'まだ選んでいません（自分の番に3つから選びます）' : `<b>${esc(my.goal.n)}</b> — ${esc(my.goal.d)}（達成で+15点・今のところ${my.goal.ok ? '✅ 達成' : '未達成'}）`;
+  $('#cards').innerHTML = my.cards.map(c => `<span class="card"><b>${c.icon} ${esc(c.n)}</b><i>${esc(c.d)}</i></span>`).join('') || '<span class="small">カードなし</span>';
+  $('#mylog').innerHTML = my.log.slice().reverse().map(x => `<li>${esc(x)}</li>`).join('');
+  // イベント
+  // 演出：手番・サイコロ・順位
+  if (v.phase === 'roll') FX.turn(v.round + ':' + v.cur, cur.name, cur.col, cur.img, v.cur === v.me);
+  const rk = v.round + ':' + v.cur + ':' + v.dice;
+  if ((v.phase === 'rolled' || v.phase === 'move') && rk !== lastRoll) { lastRoll = rk; if (v.phase === 'rolled' || v.faces.length) diceFx(v.faces.length ? v.faces : [v.dice], v.die, v.zoro); }
+  FX.ranks(v.players.map((p, k) => ({ id: p.id || k, name: p.name, score: p.score ?? 0, nw: p.nw, el: k === v.me ? $('#me') : null })), v.round >= 2);
+  const L2 = $('#evLayer'), card = $('#evCard');
+  if (!v.ev) { L2.hidden = true; card.dataset.k = ''; FX.onEvent(null); return; }
+  L2.hidden = false;
+  const key = v.ev.seq + ':' + v.ev.np + ':' + (v.myPred ?? '');
+  if (card.dataset.k === key) return;
+  card.dataset.k = key;
+  FX.onEvent(v.ev, !!(v.ev.actor && v.ev.actor.id === me.id));
+  card.innerHTML = renderNodeCard(v.ev, { canChoose: v.canChoose, canPredict: v.canPredict, myPred: v.myPred, canNext: v.canNext });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b || b.disabled || !V) return;
+  const a = b.dataset.a, seq = V.seq;
+  if (a === 'roll') send({ t: 'roll', seq, die: b.dataset.d || 'd6' });
+  if (a === 'pick') send({ t: 'pick', seq, k: +b.dataset.k });
+  if (a === 'go') send({ t: 'go', seq });
+  if (a === 'reroll') send({ t: 'reroll', seq });
+  if (a === 'choose') { send({ t: 'choose', seq, i: +b.dataset.i }); b.closest('.chs').querySelectorAll('button').forEach(x => x.disabled = true); }
+  if (a === 'next') send({ t: 'next', seq });
+  if (a === 'pred') send({ t: 'pred', seq, eid: V && V.ev ? V.ev.eid : 0, i: +b.dataset.i });
+  if (a === 'card') send({ t: 'card', seq, c: b.dataset.c });
+});
+
+let lastRoll = '';
+function diceFx(faces, die, zoro) {
+  const e = $('#dice'); e.hidden = false;
+  const six = !die || ['d6', 'd4', 'dd', 'ddd', 'gold'].includes(die);
+  e.innerHTML = faces.map(f => six && f >= 1 && f <= 6 ? `<span class="die">${'⚀⚁⚂⚃⚄⚅'[f - 1]}</span>` : `<span class="die num">${f}</span>`).join('');
+  e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop');
+  FX.dice(0, zoro);
+  clearTimeout(diceFx.t); diceFx.t = setTimeout(() => e.hidden = true, 1100);
+}
+/* ─── 結果 ─── */
+function renderOver(m) {
+  view('vOver');
+  $('#overBody').innerHTML = `<div class="panel"><h3>ボーナス賞 発表!!</h3><div class="aw">${m.awards.map(a => `<span><b>${esc(a.t)}</b>${esc(a.n || '該当なし')}<i>${esc(a.v || '')}</i></span>`).join('')}</div></div>` +
+    m.rows.map((r, i) => `<div class="orow${(r.rank || i + 1) === 1 ? ' win' : ''}" style="--pc:${r.col}"><div class="orh"><span class="rk">${r.rank || i + 1}</span>${avHtml(r.img, r.col, r.sex)}<b>${esc(r.name)}</b><span class="tot">${r.s.total}点</span></div>
+      <p class="small">${r.alive ? '🏁' : '🕯️'} ${r.life}歳 · ${esc(r.st)} · 純資産 ${fm(r.s.nw)}</p>
+      <div class="bd"><span>幸福 ${r.s.happy}</span><span>お金 ${r.s.money}</span><span>寿命 ${r.s.life}</span><span>目標 ${r.s.goal}</span><span>予想 ${r.s.pred}</span><span>ボーナス ${r.s.bonus || 0}</span></div>
+      <p class="small">秘密の目標：${esc(r.goal)}（${esc(r.goalD)}）${r.s.goal ? ' ✅' : ' ❌'}</p>
+      ${m.party && r.album ? `<div class="album">${r.album.map(x => `<div class="alb"><i>${x.icon}</i><b>${x.a}歳</b><span>${esc(x.t)}</span></div>`).join('')}</div>` : ''}
+      <details><summary>人生のあゆみ</summary><ol class="plog">${r.log.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details></div>`).join('');
+  FX.reveal($('#overBody'));
+}
+
+renderJoin(); view('vJoin'); connect();
+})();
+</script>
+</body>
+</html>
