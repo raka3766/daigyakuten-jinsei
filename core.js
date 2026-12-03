@@ -47,7 +47,12 @@ const H = {
   age: p => ageOf(p),
   party: () => !!(G && G.cfg && G.cfg.len === 'party'),   // パーティーモード（約20分・大人から）
   allowDeath: p => !H.party() && (cfg.death === 'real' || ageOf(p) >= 65),   // パーティーモードでは途中で亡くならない
-  album(p, icon, t) { (p.album = p.album || []).push({ a: ageInt(p), icon, t }); if (p.album.length > 20) p.album.splice(1, 1); },   // 人生アルバム（最後に発表）
+  album(p, icon, t, imp = 1, kind = '') {   // 人生アルバム（最後に発表）。imp＝大事さ。あふれたら大事さのいちばん低いものを消す
+    const al = p.album = p.album || [];
+    if (!kind) kind = /結婚|子ども|出産|カフェ|恋|出会い|プロポーズ|孫/.test(t) ? 'people' : 'event';
+    al.push({ a: ageInt(p), icon, t, imp, kind });
+    if (al.length > 24) { let k = 1; for (let i = 2; i < al.length - 1; i++) if ((al[i].imp ?? 1) < (al[k].imp ?? 1)) k = i; al.splice(k, 1); }
+  },
   minDeathAge: () => cfg.death === 'real' ? 0 : 65,   // 「65歳未満では亡くならない」設定の下限
   money(p, v, why) { v = yen(v); p.cash = yen(p.cash + v); if (why) plog(p, `${why} ${v >= 0 ? '+' : ''}${fm(v)}`); },
   happy(p, v) { if (v < 0 && p.stats) v *= 1 - .05 * (JD.st(p, 'grit') - 5); p.happy = Math.round(p.happy + v); },   // 根性があると落ち込みにくい
@@ -445,8 +450,11 @@ function resolve(n) {
     q.predPts += pts; q.predHit++; n.hits.push({ name: q.name, pts });
   });
   if (p) { plog(p, `${n.title}：${o.label}`); if (o.tone === 'bad') p.bad = (p.bad || 0) + 1; }
+  const s0 = snap(p);
   const more = o.fx ? o.fx() : null;
   pushMore(more, p);
+  if (p) albumBig(p, n, o, s0);
+  if (p) { const t = diffText(s0, snap(p)); if (t) { n.delta = t; G.flash = { k: (G.flash ? G.flash.k : 0) + 1, pid: p.id, name: p.name, t: `${o.label} → ${t}` }; } }
   n.np = 'result'; bump(); UI.render(); UI.renderStrip();
   const sq = G.seq;
   if (!p || p.cpu) later(() => nodeNext(sq), p ? 2600 : 4500);
@@ -457,13 +465,46 @@ function pushMore(more, p) {
   const arr = (Array.isArray(more) ? more : [more]).filter(x => x && typeof x === 'object' && (x.out || x.choice || x.title)).map(x => { if (big && x.big == null) x.big = true; return tagN(x, p); });
   G.queue.unshift(...arr);
 }
+// 選んだ・出た直後に「何が変わったか」を短く出す（E1）
+function snap(p) { return p ? { al: (p.album || []).length, nw: netWorth(p), pay: salaryOf(p), happy: p.happy, health: p.health, job: JOBS[p.job]?.n || '', house: p.house, married: !!p.married, kids: p.kids.length } : null; }
+function diffText(a, b) {
+  if (!a || !b) return '';
+  const t = [], d = b.nw - a.nw, sg = x => (x > 0 ? '+' : '');
+  if (Math.abs(d) >= 1) t.push(`純資産 ${sg(d)}${fm(d)}`);
+  if (b.pay !== a.pay && Math.abs(b.pay - a.pay) >= 1) t.push(a.pay < 1 ? `年収 ${fm(b.pay)}` : `年収 ${fm(a.pay)}→${fm(b.pay)}`);
+  if (b.job !== a.job && b.job) t.push(`仕事：${b.job}`);
+  if (b.happy !== a.happy) t.push(`幸福 ${sg(b.happy - a.happy)}${Math.round(b.happy - a.happy)}`);
+  if (Math.abs(b.health - a.health) >= 1) t.push(`健康 ${sg(b.health - a.health)}${Math.round(b.health - a.health)}`);
+  if (b.house !== a.house && b.house === 'own') t.push('🏠 持ち家に');
+  if (b.married && !a.married) t.push('💍 結婚');
+  if (b.kids > a.kids) t.push('👶 子ども+' + (b.kids - a.kids));
+  return t.join('・');
+}
+// ルーレットの大きな結果をアルバムへ（お金・幸福の変化、まれな結果、大逆転）
+function albumBig(p, n, o, s0) {
+  const d = netWorth(p) - s0.nw, dh = p.happy - s0.happy;
+  if ((p.album || []).length > s0.al) return;   // イベント側で記録ずみ
+  const rare = o.p < 10 && o.tone !== 'neutral', cb = n.cat === 'comeback' && o.tone === 'good';
+  if (!(Math.abs(d) >= 300 || Math.abs(dh) >= 3 || rare || cb)) return;
+  if (o.tone === 'neutral' && Math.abs(d) < 300) return;
+  const imp = Math.abs(d) / 100 + Math.abs(dh) * .6 + (o.tone !== 'neutral' ? 2 : 0) + (rare ? 2 : 0) + (cb ? 3 : 0);
+  const icon = o.tone === 'good' ? (cb ? '⚡' : '🎉') : o.tone === 'bad' ? '💥' : (n.icon || '📌');
+  H.album(p, icon, `${n.title.replace(/^\d+代の/, '')}：${o.label}${Math.abs(d) >= 1 ? `（${d > 0 ? '+' : ''}${fm(d)}）` : ''}`, imp);
+}
+function showFlash(p, head, a) {
+  const t = diffText(a, snap(p)); if (!t) return;
+  G.flash = { k: (G.flash ? G.flash.k : 0) + 1, pid: p.id, name: p.name, t: `${head} → ${t}` };
+  UI.toast(`${p.name}：${G.flash.t}`);
+}
 function choose(seq, i) {
   const n = G.node; if (!n || n.np !== 'choose' || seq !== G.seq) return;
   const c = n.choice[i]; if (!c || c.off) return;
   const p = actorOf(n);
   if (p && !n.secret) plog(p, `${n.title} → ${c.label}`);
   n.np = 'done';
+  const s0 = snap(p);
   pushMore(c.go ? c.go() : null, p);
+  if (p && !n.secret) { showFlash(p, c.label, s0); const d = netWorth(p) - s0.nw; if (Math.abs(d) >= 500) H.album(p, n.icon || '🧭', `${n.title.replace(/^\d+代の/, '')}：${c.label}（${d > 0 ? '+' : ''}${fm(d)}）`, Math.abs(d) / 100 + 1); }
   UI.renderStrip(); nextNode();
 }
 function nodeNext(seq) {
@@ -497,7 +538,13 @@ function useCardNow(pid, c) {
 /* ─── 終了と得点 ─── */
 // 秘密の目標を今の時点で満たしているか（ゲーム中の確認用）
 function goalNow(p) { const g = GOALS[p.goal]; return !!(g && g.ok(Object.assign(p, { netWorth: netWorth(p) }), G.players)); }
-function goalView(p) { const g = GOALS[p.goal]; return g ? { n: g.n, d: g.d, ok: goalNow(p) } : { n: '', d: '', ok: false }; }
+function goalView(p) {
+  const g = GOALS[p.goal]; if (!g) return { n: '', d: '', ok: false };
+  const f = JD.GOAL_PROG && JD.GOAL_PROG[p.goal];
+  let pr = null; try { pr = f ? f(Object.assign(Object.create(p), { netWorth: netWorth(p), ageNow: ageOf(p) }), G.players) : null; } catch (e) { pr = null; }
+  const ok = goalNow(p);
+  return { n: g.n, d: g.d, ok, prog: pr ? pr.t : '', r: pr ? Math.max(0, Math.min(1, ok ? 1 : pr.r)) : 0, hint: pr && !ok ? pr.h : '' };
+}
 function scoreOf(p) {
   const nw = netWorth(p);
   const money = nw > 0 ? Math.round(12 * Math.log2(1 + nw / 1000)) : -Math.round(-nw / 1000 * 5);
@@ -578,8 +625,9 @@ function nodeView(n, viewer) {
     result: n.np === 'spinning' || n.np === 'result' ? n.result : null, spinPos: n.spinPos || 0,
     actor: a ? { id: a.id, name: a.name, img: a.img, col: COLORS[G.players.indexOf(a)] } : null,
     preds: Object.entries(G.preds).map(([pid, k]) => { const q = pById(pid); return { name: q.name, k, col: COLORS[G.players.indexOf(q)] }; }),
-    predictors: n.predictors || [], deadline: n.deadline || 0, hits: n.hits || [],
-    card: n.card || null, img: JD.imgFor(n) || '', portrait: n.portrait || '', stats: n.stats || null,
+    predictors: n.predictors || [], deadline: n.deadline || 0, hits: n.hits || [], delta: n.np === 'result' ? n.delta || '' : '',
+    duo: n.duo ? n.duo.map(d => { const q = pById(d.id); return q ? { name: q.name, img: pimg(q), col: COLORS[G.players.indexOf(q)], role: d.role } : null; }).filter(Boolean) : null,
+    wheels: n.wheels || null, card: n.card || null, img: JD.imgFor(n) || '', portrait: n.portrait || '', stats: n.stats || null,
   };
 }
 
@@ -596,7 +644,7 @@ function ptView(c) {
       stats: p.stats ? JD.statView(p) : null, life: JD.lifeView(p, H), dice: diceOpts(p).map(k => ({ k, n: JD.DICE[k].n, d: JD.DICE[k].d, icon: JD.DICE[k].icon })),
       cards: p.cards.map(k => ({ k, n: CARDS[k].n, d: CARDS[k].d, icon: CARDS[k].icon, now: !!CARDS[k].now })), goal: goalView(p), log: p.log.slice(-12), skip: p.skip },
     focus: curP().pos,
-    ev: n && n.np !== 'done' ? nodeView(n, p.id) : null, toStop: toStop(p), party: G.cfg.len === 'party',
+    ev: n && n.np !== 'done' ? nodeView(n, p.id) : null, flash: G.flash || null, toStop: toStop(p), party: G.cfg.len === 'party',
     canRoll: G.phase === 'roll' && curP() === p, canPick: G.phase === 'pick' && curP() === p, picks: G.phase === 'pick' && curP() === p ? pickTargets(p) : null, canGo: G.phase === 'rolled' && curP() === p && p.cards.includes('reroll'),
     canChoose: !!(n && n.np === 'choose' && a === p), canNext: !!(n && (n.np === 'info' || n.np === 'result') && a === p),
     canPredict: !!(n && n.np === 'predict' && n.predictors.includes(p.id)), myPred: G.preds[p.id] ?? null,
@@ -605,11 +653,19 @@ function ptView(c) {
 }
 
 // 人生アルバム：はじめ・いちばんの思い出（共同企画など）・終わりの3枚
+// 人生アルバム：人生の分かれ道・いちばんの大事件・人との思い出・終わり（大事件を優先。「何もなし」は選ばない）
 function albumOf(p) {
   const al = (p.album || []).slice(); if (!al.length) return [];
-  const last = { a: p.lifespan || ageInt(p), icon: p.alive ? '🏁' : '🕊️', t: p.alive ? `${p.lifespan || ageInt(p)}歳まで元気に生きた` : `${p.lifespan}歳で人生を終えた` };
-  const mid = al.slice(1).reverse().find(x => /カフェ/.test(x.t)) || al[Math.floor(al.length / 2)] || al[0];
-  return [al[0]].concat(mid && mid !== al[0] ? [mid] : [], [last]);
+  const gok = GOALS[p.goal] && GOALS[p.goal].ok(Object.assign(p, { netWorth: netWorth(p) }), G.players);
+  const last = { a: p.lifespan || ageInt(p), icon: p.alive ? '🏁' : '🕊️', t: (p.alive ? `${p.lifespan || ageInt(p)}歳まで元気に生きた` : `${p.lifespan}歳で人生を終えた`) + (gok ? `（🎯 ${GOALS[p.goal].n}を達成）` : '') };
+  const calm = x => /なし|変わらず|特に|いつもどおり|平穏/.test(x.t);
+  const turn = al.find(x => x.icon === '🧭') || al[0];
+  const rest = al.filter(x => x !== turn && x !== al[0] && !calm(x));
+  const big = rest.filter(x => x.kind !== 'people').sort((a, b) => (b.imp ?? 1) - (a.imp ?? 1))[0];
+  const ppl = rest.filter(x => x.kind === 'people' && x !== big).sort((a, b) => (b.imp ?? 1) - (a.imp ?? 1))[0];
+  const mids = [big, ppl].filter(Boolean).sort((a, b) => a.a - b.a);
+  if (!mids.length) { const m = al.find(x => x !== turn && !calm(x)); if (m) mids.push(m); }
+  return [turn].concat(mids, [last]);
 }
 function overMsg() {
   return { t: 'over', rows: G.result.map(r => ({ name: r.p.name, img: pimg(r.p), sex: r.p.sex, col: COLORS[G.players.indexOf(r.p)], s: r.s, life: r.p.lifespan, alive: r.p.alive, st: statusOf(r.p), goal: (GOALS[r.p.goal] || { n: '（未選択）' }).n, goalD: (GOALS[r.p.goal] || { d: '' }).d, log: r.p.log, rank: r.rank || 1, album: albumOf(r.p) })), awards: G.awards, party: G.cfg.len === 'party' };

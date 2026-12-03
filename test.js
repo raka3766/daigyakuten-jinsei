@@ -81,6 +81,13 @@ function kick() {
   if (n.np === 'choose') JC.choose(g.seq, JC.cpuChoice(n, h));
   else if (n.np === 'info' || n.np === 'result') JC.nodeNext(g.seq);
 }
+// 自動のとき：「全員」向けの説明カード（ホストが「つぎへ」を押すもの）も少し待って進める
+let infoSeen = '';
+setInterval(() => {
+  const g = JC.G; if (!auto || !g || !g.node) return;
+  const n = g.node, key = g.seq + ':' + n.np;
+  if (!JC.actorOf(n) && (n.np === 'info' || n.np === 'result')) { if (infoSeen === key) JC.nodeNext(g.seq); else infoSeen = key; }
+}, 2500);
 document.querySelectorAll('#testPanel [data-sp]').forEach(b => b.onclick = () => { speed = +b.dataset.sp; mark(); });
 function mark() { document.querySelectorAll('#testPanel [data-sp]').forEach(b => b.classList.toggle('on', +b.dataset.sp === speed)); }
 mark();

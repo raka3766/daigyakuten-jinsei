@@ -25,7 +25,12 @@ function along(n, y0, y1, fx) {
   }
   return out;
 }
+// 背景の絵に描かれた道の中心（絵の上から下へ、幅に対する割合）。8枚とも同じ形の道（絵から測った値）
+const ROAD = [0.561, 0.55, 0.54, 0.531, 0.514, 0.501, 0.492, 0.488, 0.491, 0.498, 0.508, 0.521, 0.535, 0.548, 0.56, 0.568, 0.572, 0.572, 0.566, 0.556, 0.542, 0.524, 0.504, 0.483, 0.462, 0.442, 0.424, 0.41, 0.4, 0.393, 0.39, 0.391, 0.397, 0.406, 0.419, 0.435, 0.452, 0.472, 0.491, 0.51, 0.527, 0.542, 0.555, 0.566, 0.574, 0.579, 0.583, 0.584, 0.583, 0.58, 0.573, 0.565, 0.554, 0.542, 0.528, 0.512, 0.494, 0.477, 0.459, 0.442, 0.426, 0.411, 0.398, 0.388, 0.38, 0.374, 0.37, 0.368, 0.369, 0.373, 0.379, 0.387, 0.397, 0.409, 0.422, 0.436, 0.45, 0.464, 0.478, 0.49, 0.501, 0.512, 0.52, 0.528, 0.533, 0.537, 0.539, 0.54, 0.541, 0.541];
+const roadX = f => { f = Math.max(0, Math.min(1, f)) * (ROAD.length - 1); const i = Math.floor(f), t = f - i; return ROAD[i] + ((ROAD[i + 1] ?? ROAD[i]) - ROAD[i]) * t; };
 let LAYOUT = null;
+// マスの絵（img/tile_*.png）。Windows で大文字小文字がぶつからないよう、大文字の種類は u を付ける
+const tileOf = (k, s0) => k === 'S' ? (s0 ? 'start' : 'uS') : (/[A-Z]/.test(k) ? 'u' + k : k);
 function layout(board) {
   if (LAYOUT && LAYOUT.n === board.length && LAYOUT.ver === board.ver) return LAYOUT;
   const pos = new Array(board.length);
@@ -46,7 +51,7 @@ function layout(board) {
     const ids = board.filter(b => b.lane === 0 && b.k !== 'J' && stageOf(b) === s).map(b => b.i);
     if (!ids.length) continue;
     const y0 = s === 4 ? bot(s) - SH * .02 : s === 0 ? bot(s) - SH * .06 : bot(s), y1 = s === 7 ? top(s) + SH * .06 : top(s);
-    const p = along(ids.length, y0, y1, t => SW * .5 + A * Math.sin(t * Math.PI * 3 + ph));
+    const p = along(ids.length, y0, y1, t => SW * roadX((y0 + (y1 - y0) * t - (NS - 1 - s) * SH) / SH));   // 絵の道の上にマスを置く
     ids.forEach((id, k) => pos[id] = p[k]);
   }
   LAYOUT = { n: board.length, ver: board.ver, pos, H: (NS - s0) * SH, s0 };
@@ -58,17 +63,17 @@ function build(el, o) {
   el._jm = { W, sc, ver: board.ver, n: board.length };
   const seg = [];
   board.forEach(b => b.next.forEach(n => { const a = L.pos[b.i], c = L.pos[n]; seg.push(`M${(a[0] * sc).toFixed(1)} ${(a[1] * sc).toFixed(1)}L${(c[0] * sc).toFixed(1)} ${(c[1] * sc).toFixed(1)}`); }));
-  const sz = Math.max(26, Math.min(46, W * .085));
+  const sz = Math.max(34, Math.min(62, W * .11));
   const nodes = board.map(b => {
     const K = kind[b.k] || {}, [x, y] = L.pos[b.i];
     const big = K.stop || b.k === 'S';
     const lab = big ? `<b class="ml">${esc(b.k === 'S' ? (L.s0 ? 'スタート' : '誕生') : K.n)}</b>` : '';
     const lane = board[b.i - 1] && board[b.i - 1].lane !== b.lane && b.lane ? `<b class="ml lane">${b.lane === 1 ? '🎓 進学ルート' : '💼 就職ルート'}</b>` : '';
-    return `<div class="mn${big ? ' big' : ''} k-${b.k}" data-i="${b.i}" style="left:${(x * sc).toFixed(1)}px;top:${(y * sc).toFixed(1)}px;--kc:${K.col || '#888'};--sz:${big ? sz * 1.3 : sz}px"><span class="mi">${K.icon || ''}</span><i class="ma">${Math.floor(b.age)}</i>${lab}${lane}</div>`;
+    return `<div class="mn${big ? ' big' : ''} k-${b.k}" data-i="${b.i}" style="left:${(x * sc).toFixed(1)}px;top:${(y * sc).toFixed(1)}px;--kc:${K.col || '#888'};--sz:${big ? sz * 1.35 : sz}px"><img class="mt" src="img/tile_${tileOf(b.k, L.s0)}.png" alt="" draggable="false" onerror="this.remove()"><span class="mi">${K.icon || ''}</span><i class="ma">${Math.floor(b.age)}</i>${lab}${lane}</div>`;
   }).join('');
   const bgs = Array.from({ length: NS }, (_, s) => s < L.s0 ? '' : `<img class="mbg" src="img/map_${s + 1}.jpg" alt="" style="top:${((NS - 1 - s) * SH * sc).toFixed(1)}px;height:${(SH * sc).toFixed(1)}px" draggable="false">`).join('');
   el.innerHTML = `<div class="mapc" style="height:${(L.H * sc).toFixed(0)}px">${bgs}
-    <svg class="mpath" width="${W}" height="${(L.H * sc).toFixed(0)}"><path d="${seg.join('')}" class="p1"/><path d="${seg.join('')}" class="p2"/></svg>
+    <svg class="mpath" width="${W}" height="${(L.H * sc).toFixed(0)}" ><path d="${seg.join('')}" class="p0" stroke-width="${(sz * .3 + 6).toFixed(1)}"/><path d="${seg.join('')}" class="p1" stroke-width="${(sz * .3).toFixed(1)}"/><path d="${seg.join('')}" class="p2"/></svg>
     ${nodes}<div class="mtk"></div><div class="mgoal" style="top:${(L.pos[board.length - 1][1] * sc - sz * 1.9).toFixed(0)}px">🏁 ゴール</div></div>`;
 }
 function render(el, o) {
@@ -103,5 +108,5 @@ function render(el, o) {
     if (o.follow !== false && Math.abs(el.scrollTop - want) > 4) { if (o.instant || far) el.scrollTop = want; else el.scrollTo({ top: want, behavior: 'smooth' }); }
   }
 }
-window.JMap = { render, layout, stageOf };
+window.JMap = { tileOf, render, layout, stageOf };
 })();

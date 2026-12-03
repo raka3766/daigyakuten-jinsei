@@ -167,7 +167,7 @@ button.out{border-width:2px;border-style:dashed;border-color:#f2b08f}
 .mapc{position:relative;width:100%;overflow:hidden}
 .mbg{position:absolute;left:0;width:100%;object-fit:cover;user-select:none;pointer-events:none}
 .mpath{position:absolute;left:0;top:0;pointer-events:none}
-.mpath .p1{fill:none;stroke:rgba(255,255,255,.92);stroke-width:9;stroke-linecap:round;stroke-linejoin:round}
+.mpath .p1{fill:none;stroke:rgba(255,255,255,.92);stroke-linecap:round;stroke-linejoin:round}
 .mpath .p2{fill:none;stroke:#e9b872;stroke-width:3.5;stroke-dasharray:2 7;stroke-linecap:round}
 .mn{position:absolute;width:var(--sz);height:var(--sz);margin:calc(var(--sz)/-2) 0 0 calc(var(--sz)/-2);border-radius:50%;background:#fff;border:3px solid var(--kc);box-shadow:0 2px 0 color-mix(in srgb,var(--kc) 60%,#000),0 3px 8px rgba(0,0,0,.25);display:grid;place-items:center;z-index:5}
 .mn .mi{font-size:calc(var(--sz)*.5);line-height:1}

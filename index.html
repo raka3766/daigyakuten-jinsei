@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#120617">
 <title>大逆転人生</title>
-<link rel="stylesheet" href="style.css?v=17">
-<link rel="stylesheet" href="theme.css?v=17">
+<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="theme.css?v=27">
 </head>
 <body>
 <div id="app">
@@ -72,16 +72,17 @@
 </div>
 
 <script src="qr.js"></script>
-<script src="pref.js?v=17"></script>
-<script src="data.js?v=18"></script>
-<script src="kids.js?v=17"></script>
-<script src="extra.js?v=17"></script>
-<script src="choice.js?v=17"></script>
-<script src="party.js?v=18"></script>
-<script src="core.js?v=18"></script>
-<script src="map.js?v=17"></script>
-<script src="card.js?v=17"></script>
-<script src="fx.js?v=17"></script>
+<script src="pref.js?v=27"></script>
+<script src="data.js?v=27"></script>
+<script src="kids.js?v=27"></script>
+<script src="extra.js?v=27"></script>
+<script src="choice.js?v=27"></script>
+<script src="real.js?v=27"></script>
+<script src="party.js?v=27"></script>
+<script src="core.js?v=27"></script>
+<script src="map.js?v=27"></script>
+<script src="card.js?v=27"></script>
+<script src="fx.js?v=27"></script>
 <script>
 (() => {
 'use strict';
@@ -94,7 +95,7 @@ const IS_APP = !!(window.Capacitor && window.Capacitor.isNativePlatform && windo
 const capPlugin = name => !IS_APP ? null : ((window.Capacitor.Plugins && window.Capacitor.Plugins[name]) || (window.Capacitor.registerPlugin ? window.Capacitor.registerPlugin(name) : null));
 const LS = capPlugin('LocalServer');
 /* ═════════ 表示の小物 ═════════ */
-function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2600); }
+function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, Math.max(2600, t.length * 90)); }
 function show(id) { document.querySelectorAll('.screen').forEach(s => s.hidden = s.id !== id); }
 function avHtml(img, col, cls = '', emo = '👶') {
   return `<span class="av ${cls}" style="--pc:${col}">${img ? `<img src="${esc(img)}" alt="" onerror="this.replaceWith(document.createTextNode('${emo}'))">` : emo}</span>`;
@@ -114,7 +115,8 @@ function renderStrip() {
       <div class="pi"><b>${esc(p.name)}${p.cpu ? '<i>CPU</i>' : ''}</b>
         <span>${p.finished ? (p.alive ? `🏁 ${p.lifespan}歳` : `🕯️ ${p.lifespan}歳`) : `${ageInt(p)}歳`} · ${fm(netWorth(p))}</span>
         <span class="st">${esc(statusOf(p))}</span>
-        <span class="meters"><i class="mh" style="--v:${p.health}%" title="健康"></i><em title="幸福度">😊${p.happy}</em><em title="年収">💴${fm(salaryOf(p))}</em>${JC.G.cfg.len === 'party' ? `<em title="今の点数の目安（目標・ボーナス賞は最後に発表）">🏆${Math.round(quickScore(p))}点</em>` : ''}</span>${p.stats ? `<span class="sts">${JD.statLine(p)}${(p.dice || []).length ? ` · ${p.dice.map(d => JD.DICE[d].icon).join('')}` : ''}</span>` : ''}</div>
+        <span class="meters"><i class="mh" style="--v:${p.health}%" title="健康"></i><em title="幸福度">😊${p.happy}</em><em title="年収">💴${fm(salaryOf(p))}</em></span>${p.stats && JC.G.cfg.len !== 'party' ? `<span class="sts">${JD.statLine(p)}${(p.dice || []).length ? ` · ${p.dice.map(d => JD.DICE[d].icon).join('')}` : ''}</span>` : ''}</div>
+      ${JC.G.cfg.len === 'party' ? `<div class="psc" title="今の点数の目安（秘密の目標・ボーナス賞は最後に発表）"><b>${Math.round(quickScore(p))}</b><small>暫定点</small></div>` : ''}
     </div>`).join('');
   const els = $('#pStrip').children;
   FX.ranks(JC.G.players.map((p, k) => ({ id: p.id, name: p.name, score: quickScore(p), nw: netWorth(p), el: els[k] })), JC.G.round >= 2 && JC.G.phase !== 'over');
@@ -197,11 +199,11 @@ function renderOver() {
   const rows = JC.G.result.map((r, i) => {
     const p = r.p, s = r.s, k = JC.G.players.indexOf(p), g = GOALS[p.goal], albumOf = JC.albumOf;
     return `<div class="orow${(r.rank || i + 1) === 1 ? ' win' : ''}" style="--pc:${COLORS[k]}">
-      <div class="orh"><span class="rk">${r.rank || i + 1}</span>${avHtml(pimg(p), COLORS[k], '', sexEmo(p.sex))}<b>${esc(p.name)}</b><span class="tot">${s.total}点</span></div>
+      <div class="orh"><span class="rk stg" style="--d:2.2s">${r.rank || i + 1}</span>${avHtml(pimg(p), COLORS[k], '', sexEmo(p.sex))}<b>${esc(p.name)}</b><span class="tot stg" style="--d:1.9s">${s.total}点</span></div>
       <p class="small">${p.alive ? '🏁' : '🕯️'} ${p.lifespan}歳 · ${esc(statusOf(p))} · 純資産 ${fm(s.nw)}</p>
-      <div class="bd"><span>幸福 ${s.happy}</span><span>お金 ${s.money}</span><span>寿命 ${s.life}</span><span>目標 ${s.goal}</span><span>予想 ${s.pred}</span><span>ボーナス ${s.bonus}</span></div>
+      <div class="bd">${[['幸福', s.happy], ['お金', s.money], ['寿命', s.life], ['予想', s.pred], ['🎯目標', s.goal], ['🏅ボーナス', s.bonus]].map(([n, v], j) => `<span class="stg" style="--d:${(j < 4 ? j * .2 : .6 + j * .35).toFixed(2)}s">${n} ${v}</span>`).join('')}</div>
       ${p.stats ? `<p class="small">${JD.statLine(p)}</p>` : ''}
-      <p class="small">秘密の目標：${esc(g ? g.n : '')}（${esc(g ? g.d : '')}）${s.goal ? ' ✅達成' : ' ❌'}</p>
+      <p class="small stg" style="--d:1.4s">秘密の目標：${g ? `${esc(g.n)}（${esc(g.d)}）${s.goal ? ' ✅達成' : ' ❌'}` : '（未選択）'}</p>
       ${JC.G.cfg.len === 'party' ? `<div class="album">${albumOf(p).map(x => `<div class="alb"><i>${x.icon}</i><b>${x.a}歳</b><span>${esc(x.t)}</span></div>`).join('')}</div>` : ''}
       <details><summary>人生のあゆみ</summary><ol class="plog">${p.log.map(t => `<li>${esc(t)}</li>`).join('')}</ol></details>
     </div>`;
@@ -239,7 +241,7 @@ function openMine() {
   const locals = JC.G.players.filter(p => p.host || p.local);
   openModal(locals.map(p => {
     const g = GOALS[p.goal], f = flowOf(p);
-    return `<h3>${esc(p.name)}</h3><p><b>秘密の目標：</b>${g ? `${esc(g.n)} — ${esc(g.d)}（今のところ${JC.goalNow(p) ? '✅ 達成' : '未達成'}）` : 'まだ選んでいません'}</p>
+    return `<h3>${esc(p.name)}</h3><div><b>🎯 秘密の目標：</b>${goalHtml(JC.goalView(p), locals.length > 1 || JC.G.players.some(q => q.remote || q.cpu))}</div>
       <p class="small">年収 ${fm(salaryOf(p))} / 手取りの収入 ${fm(f.inc)}・支出 ${fm(f.out)}（1年）／ 現金 ${fm(p.cash)}・投資 ${fm(p.invest)}${p.debt ? `・奨学金 ${fm(p.debt)}` : ''}${p.loan.left ? `・ローン ${fm(p.loan.left)}` : ''}</p>
       <p class="small">健康 ${p.health} / 幸福 ${p.happy}${p.smoke ? ' / 喫煙' : ''}${p.insCancer ? ' / がん保険' : ''}${p.quakeIns ? ' / 地震保険' : ''}</p>
       <div class="life">${JD.lifeView(p, H).map(x => `<span>${x.icon}${x.n}<b>${esc(x.t)}</b></span>`).join('')}</div>
@@ -430,6 +432,6 @@ homeInit();
 window.__JO = { get G() { return JC.G; }, get PT() { return PT; }, setRng: JC.setRng, cfg, setupPlayers: () => setupPlayers, H, flowOf, netWorth, salaryOf, pimg, render: () => render() };
 })();
 </script>
-<script src="test.js?v=19"></script>
+<script src="test.js?v=27"></script>
 </body>
 </html>

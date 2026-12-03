@@ -73,10 +73,9 @@ function onEvent(v, mine) {
     if (v.cat === 'comeback') { cutin({ title: '大逆転チャンス!!', sub: who + 'に 運命の風が吹く', col: '#ffe14d', big: true }); flash('#fff6a0'); }
     else if (v.cat === 'disaster') { cutin({ title: '緊急事態!!', sub: v.title, col: '#ff3b3b' }); shake(); }
     else if (v.cat === 'decade') cutin({ title: '時は流れる──', sub: v.title, col: '#9b5cff' });
-    else if (v.choice) cutin({ title: '運命の分かれ道!!', sub: who + 'の決断', col: '#2de2ff' });
-    else if (v.out) cutin({ title: '運命のルーレット!!', sub: v.title, col });
+    // ふつうの選択・ルーレットの前には帯を出さない（読む文章を隠さない）。大きな演出は結果の見せ場に集める
   }
-  if (v.np === 'spinning') add('fx-vig', '', 3000);
+  if (v.np === 'spinning') { add('fx-vig', '', 3000); bigWheel(v, col); }
   if (v.np === 'result' && v.out && v.result != null) {
     const o = v.out[v.result] || {};
     const rare = o.p < 10;
@@ -86,6 +85,19 @@ function onEvent(v, mine) {
     if (v.hits && v.hits.length) setTimeout(() => cutin({ title: '予想的中!!', sub: v.hits.map(x => x.name).join('・'), col: '#9b5cff', ms: 1100 }), 700);
   }
   if (v.np === 'choose' && mine) flash('#bfefff');
+}
+
+// 全画面の大ルーレット：回って止まり、結果をドンと出す（確率で決まるときは必ずこれ）
+function bigWheel(v, col) {
+  if (!window.wheelHtml || !v.out || v.result == null) return;
+  document.querySelectorAll('.bigwheel').forEach(e => e.remove());
+  const o = v.out[v.result] || {}, el = document.createElement('div');
+  el.className = 'bigwheel';
+  el.innerHTML = `<div class="bw"><div class="ttl" style="background:${col || '#ff2d7a'}">${esc(v.title)}</div>${window.wheelHtml(v.out, v.result, v.spinPos, { labels: true, bulbs: true, go: true, cls: 'spin' })}<div class="res">${esc(o.label)}${o.p != null ? `<small>確率 ${o.p >= 10 ? Math.round(o.p) : o.p >= 1 ? o.p.toFixed(1) : o.p.toFixed(2)}%</small>` : ''}</div></div>`;
+  document.body.appendChild(el);
+  setTimeout(() => { el.classList.add('done', 't-' + (o.tone || 'neutral')); }, 3000);
+  setTimeout(() => el.classList.add('out'), 4300);
+  setTimeout(() => el.remove(), 4700);
 }
 
 /* ─── 手番の始まり ─── */
@@ -128,9 +140,9 @@ function reveal(container) {
   const rows = [...container.querySelectorAll('.orow')];
   const n = rows.length;
   if (again) return;
-  rows.forEach((r, i) => { r.classList.add('fx-rev'); r.style.animationDelay = ((n - 1 - i) * .9 + .4) + 's'; });
-  setTimeout(() => { confetti(140); banner('優勝!!', (rows[0] && rows[0].querySelector('.orh b') || {}).textContent || '', '#ffe14d'); }, (n - 1) * 900 + 900);
+  rows.forEach((r, i) => { const d = (n - 1 - i) * 2.4 + .4; r.classList.add('fx-rev'); r.style.animationDelay = d + 's'; r.style.setProperty('--rowd', d + 's'); });   // 下の順位から：ふつうの点 → 目標 → ボーナス → 合計と順位
+  setTimeout(() => { confetti(140); banner('優勝!!', (rows[0] && rows[0].querySelector('.orh b') || {}).textContent || '', '#ffe14d'); }, (n - 1) * 2400 + 2900);
 }
 
-window.FX = { cutin, flash, shake, confetti, banner, float, onEvent, turn, dice, ranks, reset, reveal };
+window.FX = { bigWheel, cutin, flash, shake, confetti, banner, float, onEvent, turn, dice, ranks, reset, reveal };
 })();

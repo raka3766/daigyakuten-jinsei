@@ -224,6 +224,19 @@ const GOALS = {
   free:    { n: 'FIRE', d: '60歳までに資産5000万円を達成', ok: p => !!p.flags.fire },
   happy:   { n: 'しあわせ者', d: '幸福度が全員の中で1位', ok: (p, all) => all.every(q => q === p || q.happy <= p.happy) },
 };
+// 目標の進み具合（いまどこまで来たか）と、次にできること（F3）
+const GOAL_PROG = {
+  rich:    p => ({ t: `純資産 ${fm(p.netWorth)} / 1億円`, r: p.netWorth / 10000, h: '投資・昇進・独立で増やす' }),
+  kids3:   p => ({ t: `子ども ${p.kids.length} / 3人`, r: p.kids.length / 3, h: p.married ? '子どものイベントで「ほしい」を選ぶ' : 'まず結婚・パートナー' }),
+  long:    p => ({ t: `いま${Math.floor(p.ageNow)}歳 / 90歳`, r: p.ageNow / 90, h: '健康を保つ（禁煙・運動・健診）' }),
+  healthy: p => ({ t: p.flags.bigSick ? '大きな病気をした…' : `いまのところ無事（健康${Math.round(p.health)}）`, r: p.flags.bigSick ? 0 : 1, h: '健康を下げる選択を避ける' }),
+  home:    p => ({ t: p.house !== 'own' ? 'まだ持ち家なし' : p.loan.left > 0 ? `ローン残り ${fm(p.loan.left)}` : '完済した持ち家あり', r: p.house !== 'own' ? 0 : p.loan.left > 0 ? .5 : 1, h: p.house !== 'own' ? '住まいの選択で「買う」' : '繰り上げ返済・収入アップ' }),
+  boss:    p => ({ t: p.flags.bossWin ? '年収1000万円を達成' : JOBS[p.job]?.self ? '自営業・いまの年収で挑戦中' : 'まだ会社員など', r: p.flags.bossWin ? 1 : JOBS[p.job]?.self ? .5 : 0, h: '独立・起業のチャンスを選ぶ' }),
+  love:    p => ({ t: p.divorced ? '離婚した…' : p.married ? '結婚している' : 'まだ独身', r: p.divorced ? 0 : p.married ? 1 : 0, h: p.married ? '家族との時間を大事に' : '出会い・結婚のイベントで進む' }),
+  travel:  p => ({ t: `海外 ${p.flags.trips || 0} / 3回`, r: (p.flags.trips || 0) / 3, h: '旅行・留学を選ぶ' }),
+  free:    p => ({ t: p.flags.fire ? '達成！' : `純資産 ${fm(p.netWorth)} / 5000万円（60歳まで）`, r: p.flags.fire ? 1 : p.netWorth / 5000, h: '節約と投資を早めに' }),
+  happy:   (p, all) => { const r = 1 + all.filter(q => q !== p && q.happy > p.happy).length; return { t: `幸福度 ${p.happy}（${r}位）`, r: r === 1 ? 1 : .5, h: '幸福が上がる選択を選ぶ' }; },
+};
 
 /* ───────── 補助 ───────── */
 const pct = x => Math.max(0, Math.min(100, x));
@@ -340,46 +353,61 @@ function evDecade(p, H) {
 }
 // パーティーモード：10年のできごとは裏でまとめて判定し、1枚のまとめと「選ぶこと1つ」だけを見せる
 function decadeSummary(p, H, dn, nodes) {
-  const notes = [], nw0 = p.sumNW ?? null, keep = silent(nodes, p, H, notes);
+  const notes = [], nw0 = p.sumNW ?? null, cand = [];
+  silent(nodes, p, H, notes, cand);
+  // 本人が決める選択は、勝手に決めない。この10年に出す大きな選択は1つだけ（ほかは今のまま＝次の10年でまた考えられる）
+  const kind = n => /住まい|家/.test(n.title) ? 'home' : /仕事|転職|転勤|昇進|独立|働き/.test(n.title) ? 'work' : /結婚|恋|出会い|プロポーズ/.test(n.title) ? 'love' : /子ども|出産/.test(n.title) ? 'kid' : 'etc';
+  const PRI = { home: 4, work: 3, love: 3, kid: 2, etc: 1 };
+  cand.forEach(c => { c.k = kind(c.n); c.pri = PRI[c.k] - (c.k === p.flags.lastDecK ? 1.5 : 0); });
+  const pick = cand.slice().sort((a, b) => b.pri - a.pri)[0] || null;
+  if (pick) p.flags.lastDecK = pick.k;
+  const later = cand.filter(c => c !== pick).map(c => c.n.title.replace(/^\d+代の/, ''));
   const nw = H.nw(p); p.sumNW = nw;
-  const pri = { bad: 2, good: 2, neutral: 0 };
-  const top = notes.filter(x => x.tone !== 'neutral' || x.info).sort((a, b) => (pri[b.tone] || 0) - (pri[a.tone] || 0)).slice(0, 3);
+  // 主なできごと：お金の動きが大きいもの・良い悪いがはっきりしたものを先に。「病気なし」のような平常の結果は後回し
+  const imp = x => Math.abs(x.d || 0) / 100 + (x.tone === 'good' || x.tone === 'bad' ? 2 : 0) - (x.calm ? 4 : 0) + (x.info ? 1 : 0);
+  notes.forEach(x => { x.imp = imp(x); });
+  const top = notes.filter(x => x.imp > 0).sort((a, b) => b.imp - a.imp).slice(0, 3);
   const rest = notes.length - top.length;
-  const mem = top.find(x => x.tone === 'good') || top.find(x => x.tone === 'bad');   // いちばんの出来事を人生アルバムに
-  if (mem && H.album) H.album(p, mem.icon || '📅', `${dn}：${mem.t}`);
+  const strip = t => t.replace(new RegExp('^' + dn + 'の?'), '');
+  const mem = top[0];
+  if (mem && H.album) H.album(p, mem.icon || '📅', `${dn}：${strip(mem.t)}`, mem.imp, /結婚|子ども|出産/.test(mem.t) ? 'people' : 'event');
+  const shown = top.reduce((s, x) => s + (x.d || 0), 0), life = nw0 != null ? Math.round(nw - nw0 - shown) : null;
+  const mods = top.map(x => `${x.icon || ''} ${strip(x.t)}${Math.abs(x.d || 0) >= 10 ? `（${x.d > 0 ? '+' : ''}${fm(x.d)}）` : ''}`);
+  if (life != null && Math.abs(life) >= 10) mods.push(`💼 10年の暮らしの収支（給料・生活費・投資など）：${life > 0 ? '+' : ''}${fm(life)}`);
+  if (later.length) mods.push(`⏸ ${later.join('・')}は今のまま（次の10年で考えられる）`);
   return { cat: 'decade', icon: '📅', title: `${dn}のまとめ`, src: ['game'], info: true, stat: false,
+    wheels: top.filter(x => x.wheel).map(x => Object.assign({ icon: x.icon, t: strip(x.t).split('：')[0] || strip(x.t) }, x.wheel)),   // 画面ではルーレットで順に見せる
     text: `${nw0 != null ? `純資産 ${fm(nw0)} → ${fm(nw)}。` : `純資産 ${fm(nw)}。`}この10年の主なできごと${rest > 0 ? `（ほか${rest}件は「できごと」に記録）` : ''}：`,
-    mods: top.length ? top.map(x => `${x.icon || ''} ${x.t}`) : ['大きな変化はなく、おだやかな10年だった'],
-    fx: () => keep };
+    mods: mods.length ? mods : ['大きな変化はなく、おだやかな10年だった'],
+    fx: () => pick ? pick.n : null };
 }
-// できごとを画面に出さずに判定する（パーティーモードのまとめ・プロフィール用）。選択肢は最初の1つだけ本人に残し、ほかは重みで決める
-function silent(n, p, H, notes, keep = { n: null }, depth = 0) {
-  if (!n || depth > 6) return keep.n;
-  if (Array.isArray(n)) { n.forEach(x => silent(x, p, H, notes, keep, depth)); return keep.n; }
-  if (typeof n !== 'object') return keep.n;
-  if (n.choice) {
-    if (!keep.n) { keep.n = n; return keep.n; }
-    const cs = n.choice.filter(c => !c.off); if (!cs.length) return keep.n;
-    let t = cs.reduce((a, c) => a + (c.w ?? 1), 0), r = H.rnd() * t, c = cs[cs.length - 1];
-    for (const x of cs) { r -= x.w ?? 1; if (r <= 0) { c = x; break; } }
-    H.log(p, `${n.title} → ${c.label}`); notes.push({ icon: n.icon, t: `${n.title}：${c.label}`, tone: 'neutral' });
-    return silent(c.go ? c.go() : null, p, H, notes, keep, depth + 1);
-  }
+// できごとを画面に出さずに判定する（パーティーモードのまとめ・プロフィール用）
+// 確率の結果だけを裏で決める。本人が選ぶ「選択」は実行せず cand に集める（勝手に家を買う・転職する、を起こさない）
+function silent(n, p, H, notes, cand = [], depth = 0) {
+  if (!n || depth > 6) return cand;
+  if (Array.isArray(n)) { n.forEach(x => silent(x, p, H, notes, cand, depth)); return cand; }
+  if (typeof n !== 'object') return cand;
+  if (n.choice) { if (n.choice.some(c => !c.off)) cand.push({ n }); return cand; }
   if (n.out) {
     if (JD.applyStats) JD.applyStats(n, p);
     let s = 0; n.out.forEach(o => { o.p = Math.max(0, +o.p || 0); s += o.p; });
     let r = H.rnd() * (s || 1), i = 0; for (; i < n.out.length - 1; i++) { r -= n.out[i].p; if (r < 0) break; }
     while (n.out[i].p <= 0 && i > 0) i--;
-    const o = n.out[i];
+    const o = n.out[i], nw0 = H.nw(p);
     H.log(p, `${n.title.replace(/^\d+歳[：:]/, '')}：${o.label}`); if (o.tone === 'bad') p.bad = (p.bad || 0) + 1;
-    notes.push({ icon: n.icon, t: `${n.title.replace(/^\d+(〜\d+)?歳[：:]?/, '')}：${o.label}`, tone: o.tone || 'neutral' });
-    return silent(o.fx ? o.fx() : null, p, H, notes, keep, depth + 1);
+    const note = { icon: n.icon, t: `${n.title.replace(/^\d+(〜\d+)?歳[：:]?/, '')}：${o.label}`, tone: o.tone || 'neutral',
+      calm: o.tone !== 'bad' && /なし|変わらず|特に|いつもどおり|平穏|順調/.test(o.label),
+      wheel: { i, out: n.out.map(x => ({ p: Math.round(x.p * 100 / (s || 1)), label: x.label, tone: x.tone || 'neutral' })) } };
+    notes.push(note);
+    silent(o.fx ? o.fx() : null, p, H, notes, cand, depth + 1);
+    note.d = Math.round(H.nw(p) - nw0);
+    return cand;
   }
   if (n.info || n.title) {
     if (n.info && n.cat === 'money' && /投資/.test(n.title)) notes.push({ icon: n.icon, t: n.text.split('。')[0], tone: 'neutral', info: true });
-    return silent(n.fx ? n.fx() : null, p, H, notes, keep, depth + 1);
+    return silent(n.fx ? n.fx() : null, p, H, notes, cand, depth + 1);
   }
-  return keep.n;
+  return cand;
 }
 function nHome(p, H, a0) {
   const price = p.married ? 4500 : 3000;
@@ -968,5 +996,5 @@ function eventFor(p, sq, H) {
   return null;
 }
 
-window.JD = { HOOK, silent, nextOf, buildBoard, LAYOUTS, DICE, DICE_SHOP, SRC, BOARD, KIND, JOBS, EDU, FAMILY, CARDS, CARD_IDS, GOALS, evBirth, evRoute, eventFor, evSociety, decadeName, fm };
+window.JD = { HOOK, silent, nextOf, buildBoard, LAYOUTS, DICE, DICE_SHOP, SRC, BOARD, KIND, JOBS, EDU, FAMILY, CARDS, CARD_IDS, GOALS, GOAL_PROG, evBirth, evRoute, eventFor, evSociety, decadeName, fm };
 })();

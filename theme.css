@@ -57,7 +57,7 @@ input.name{border:2px solid var(--ink)!important;border-radius:4px!important}
 @keyframes roll2{0%{transform:rotate(-540deg) scale(.1);opacity:0}70%{transform:rotate(12deg) scale(1.25)}100%{transform:none;opacity:1}}
 /* マップ */
 .mapwrap{background:#2a0a33}
-.mpath .p1{stroke:#fff;stroke-width:11}
+.mpath .p1{stroke:#fff}
 .mpath .p2{stroke:var(--pink);stroke-width:4;stroke-dasharray:3 8}
 .mn{border:3px solid var(--ink);box-shadow:0 0 0 3px var(--kc),3px 4px 0 3px var(--ink)}
 .mn .ml{font-family:var(--hd);font-weight:400;border-radius:2px;transform:translateX(-50%) skewX(-10deg);border:2px solid var(--ink);background:var(--kc)}
@@ -161,3 +161,84 @@ button.out{border-style:solid;border-color:var(--ink);box-shadow:3px 3px 0 var(-
 .alb b{display:block;font-family:var(--hd);font-weight:400}
 .tostop{display:inline-block;margin-left:8px;padding:1px 6px;border:2px dashed var(--ink);border-radius:3px;background:var(--yel)}
 .secretnote{margin:6px 0;padding:6px;border:2px dashed var(--ink);background:#f4eefe;font-size:13px}
+
+/* 盤面：太いすごろくの道と、絵のマス（2026-12-03） */
+.mpath .p0{fill:none;stroke:var(--ink);stroke-linecap:round;stroke-linejoin:round}
+.mpath .p1{fill:none;stroke:#fff3d6;stroke-linecap:round;stroke-linejoin:round}
+.mpath .p2{fill:none;stroke:var(--pink);stroke-width:4;stroke-dasharray:2 12;stroke-linecap:round;opacity:.85}
+.mn{border-radius:18%;background:transparent;border:0;box-shadow:none;overflow:visible}
+.mn .mt{position:absolute;inset:0;width:100%;height:100%;border-radius:18%;filter:drop-shadow(3px 4px 0 rgba(17,17,17,.85));transition:transform .2s}
+.mn .mt + .mi{display:none}
+.mn:not(:has(.mt)){border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 0 0 3px var(--kc),3px 4px 0 3px var(--ink)}
+.mn .ma{z-index:2;bottom:-8px;right:-8px;background:var(--ink);color:#fff;border:2px solid #fff;font-size:10px}
+.mn.big .mt{filter:drop-shadow(0 0 0 #fff) drop-shadow(0 0 6px var(--yel)) drop-shadow(4px 5px 0 rgba(17,17,17,.9))}
+.mn.hl .mt{transform:scale(1.12)}
+.mn.k-z .mt{animation:zglow 1.6s ease-in-out infinite}
+
+/* ルーレット（2026-12-03 派手に）：区画の文字・ふちの電球・全画面の大ルーレット・まとめの小ルーレット */
+.rl{grid-template-columns:minmax(150px,46%) 1fr}
+.wheel-w{container-type:inline-size}
+.wheel{position:relative}
+.wl{position:absolute;left:50%;top:50%;transform:rotate(var(--a)) translate(-50%,-41cqw);transform-origin:0 0;font:400 max(9px,6.4cqw)/1 var(--hd);color:#fff;white-space:nowrap;text-shadow:-1px -1px 0 var(--ink),1px -1px 0 var(--ink),-1px 1px 0 var(--ink),1px 1px 0 var(--ink),2px 2px 0 var(--ink);pointer-events:none}
+.wbulbs{position:absolute;inset:0;z-index:1;pointer-events:none}
+.wbulbs i{position:absolute;left:50%;top:50%;width:6.5%;aspect-ratio:1;border-radius:50%;background:#fff6a0;border:2px solid var(--ink);transform:rotate(var(--a)) translate(-50%,-52cqw);transform-origin:0 0;box-shadow:0 0 6px 2px #ffe14d}
+.wbulbs i:nth-child(odd){animation:bulb .5s steps(1) infinite}
+.wbulbs i:nth-child(even){animation:bulb .5s steps(1) infinite .25s}
+.wheel-w.spin .wbulbs i{animation-duration:.18s}
+@keyframes bulb{0%{background:#fff6a0;box-shadow:0 0 8px 3px #ffe14d}50%{background:var(--pink);box-shadow:0 0 4px 1px var(--pink)}}
+/* 全画面の大ルーレット */
+.bigwheel{position:fixed;inset:0;z-index:80;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,rgba(17,17,17,.25),rgba(17,17,17,.75));animation:bwin .25s ease-out}
+.bigwheel .bw{width:min(78vw,62vh);position:relative}
+.bigwheel .ttl{position:absolute;top:-14%;left:50%;transform:translateX(-50%) skewX(-10deg);white-space:nowrap;font:400 clamp(20px,4.6vh,40px)/1 var(--hd);color:#fff;background:var(--pink);border:3px solid var(--ink);padding:4px 16px;box-shadow:5px 5px 0 var(--ink)}
+.bigwheel .ptr{font-size:clamp(34px,7vh,64px);top:-9%}
+.bigwheel .wheel-w::after{inset:42%}
+.bigwheel .res{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.2);opacity:0;white-space:nowrap;font:400 clamp(22px,5.4vh,52px)/1.1 var(--hd);color:var(--ink);background:var(--yel);border:4px solid var(--ink);padding:10px 22px;box-shadow:0 0 0 6px var(--pink),8px 8px 0 6px var(--ink);text-align:center;z-index:3}
+.bigwheel .res small{display:block;font-size:.45em}
+.bigwheel.done .res{animation:bwres .45s cubic-bezier(.2,1.7,.4,1) forwards}
+.bigwheel.done.t-bad .res{background:#ff3355;color:#fff}
+.bigwheel.done.t-good .res{background:var(--yel)}
+.bigwheel.out{animation:bwout .35s ease-in forwards}
+@keyframes bwin{from{opacity:0}}
+@keyframes bwout{to{opacity:0}}
+@keyframes bwres{to{transform:translate(-50%,-50%) scale(1) rotate(-4deg);opacity:1}}
+/* 10年のまとめの小ルーレット（順番に回って止まる） */
+.mwheels{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0}
+.mw{width:124px;text-align:center;font-size:12px;line-height:1.3}
+.mw .wheel-w.mini .ptr{font-size:18px;top:-11px}
+.mw .wheel-w.mini .wheel{border-width:3px;box-shadow:0 0 0 2px var(--yel),3px 3px 0 2px var(--ink)}
+.mw .wheel-w.mini::after{border-width:2px}
+.mw .wheel-w.mini .wheel.go{animation:spin 1.5s cubic-bezier(.12,.7,.18,1) both;animation-delay:var(--dl,0s)}
+.mw span{display:block;margin-top:5px;font-weight:700;opacity:0;animation:mwin .3s ease-out forwards;animation-delay:var(--dl,0s)}
+.mw.t-good span{color:#0a7a3a}.mw.t-bad span{color:#c4002b}
+@keyframes mwin{to{opacity:1}}
+
+.mw span small{display:block;font-size:10px;font-weight:400;color:#666}.mw span em{display:block;font-style:normal;font-size:10px;color:#888}
+.delta{margin:8px 0 0;padding:7px 10px;background:#fff6c2;border:2px solid var(--ink);border-radius:8px;font-weight:700;font-size:13px;animation:mwin .35s ease-out}
+.gprog{position:relative;height:20px;margin:6px 0 4px;background:#eee;border:2px solid var(--ink);border-radius:10px;overflow:hidden}.gprog i{position:absolute;inset:0 auto 0 0;width:var(--v);background:linear-gradient(90deg,#ffd84d,#ff8a3d)}.gprog span{position:relative;display:block;text-align:center;font-size:12px;font-weight:700;line-height:16px}
+.gcover{width:100%;padding:10px;font-weight:700;background:var(--ink);color:#fff;border:2px dashed var(--yel);border-radius:8px;cursor:pointer}
+.duo{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 8px}.duo>i{font-style:normal;font-size:28px;font-weight:900;color:var(--pink,#ff2d7a)}.duo .dp{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}.duo .dp img{width:64px;height:64px;border-radius:50%;object-fit:cover;border:3px solid var(--pc);box-shadow:2px 2px 0 var(--ink)}.duo .dp span{background:var(--ink);color:#fff;padding:1px 8px;border-radius:8px;font-weight:700}
+/* V2：どの画面サイズでも「始める」ボタンが最初から見える */
+#home .heroimg{max-height:calc(100vh - 210px);max-height:calc(100dvh - 210px);min-height:160px;width:100%}
+#home .panel{margin-top:10px}
+#home .panel .small{margin:4px 0}
+/* V3：上の帯。点数を主役に、文字は折り返さず省略 */
+.pc{max-width:250px}
+.pc .pi{min-width:0;flex:1}
+.pc .pi>b,.pc .pi>span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pc .psc{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;padding:2px 6px;background:var(--ink);color:var(--yel);border-radius:4px;line-height:1}
+.pc .psc b{font-size:24px;font-weight:900}
+.pc .psc small{font-size:9px;color:#fff;margin-top:2px}
+/* E4：結果は1人ずつ、ふつうの点 → 目標 → ボーナス → 合計・順位の順に出す */
+.orow.fx-rev .stg{opacity:0;animation:stgin .35s cubic-bezier(.2,1.6,.4,1) forwards;animation-delay:calc(var(--rowd,0s) + var(--d,0s))}
+.orow.fx-rev .rk.stg{animation-name:stgrk;animation-duration:.5s}
+@keyframes stgin{from{opacity:0;transform:translateY(6px) scale(.8)}to{opacity:1;transform:none}}
+@keyframes stgrk{from{opacity:0;transform:scale(3) rotate(-20deg)}to{opacity:1;transform:none}}
+/* V5：アルバムは横スクロールなし。PCは3列、スマホは縦に並べる */
+.album{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;overflow:visible}
+.alb{min-width:0}
+@media (max-width:520px){.album{grid-template-columns:1fr}.alb{transform:none!important}}
+/* 見切れ対策：できごとの絵（正方形）は切らずに全体を見せる。左右の余白は同じ絵をぼかして埋める */
+.evban.sq{height:auto;aspect-ratio:16/10;max-height:46vh;display:flex;justify-content:center;background:#1e0a26;overflow:hidden}
+.evban.sq::before{content:"";position:absolute;inset:-20px;background:var(--bg) center/cover;filter:blur(14px) brightness(.7);z-index:0}
+.evban.sq img{position:relative;z-index:1;width:auto;height:100%;aspect-ratio:1;object-fit:contain}
+.evban.sq::after{z-index:2}

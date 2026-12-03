@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#120617">
 <title>大逆転人生 · 参加</title>
-<link rel="stylesheet" href="style.css?v=17">
-<link rel="stylesheet" href="theme.css?v=17">
+<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="theme.css?v=27">
 <style>
 .gh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .gh .logo.sm{margin-right:auto}
@@ -14,6 +14,9 @@
 .me{display:flex;gap:10px;align-items:center}
 .me .av{width:52px;height:52px;font-size:30px}
 .me b{font-size:18px}
+.me>div:nth-child(2){flex:1;min-width:0}
+.me .psc{flex:none;display:flex;flex-direction:column;align-items:center;min-width:60px;padding:4px 8px;background:var(--ink);color:var(--yel);border-radius:4px;line-height:1}.me .psc b{font-size:28px;color:var(--yel)}.me .psc small{font-size:10px;color:#fff;margin-top:3px}
+.gfold summary{cursor:pointer;list-style:none}.gfold summary::before{content:'▶ ';font-size:11px}.gfold[open] summary::before{content:'▼ '}.gfold[open] summary{margin-bottom:8px}
 .stat{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px;margin-top:8px}
 .stat span{color:var(--muted)}
 #vWait b#wTitle{font-family:var(--hd);font-size:20px}
@@ -60,15 +63,16 @@ input.name{width:100%;height:48px;border-radius:12px;border:1px solid var(--line
   </section>
 
   <section id="vGame" hidden class="col">
+    <!-- V6：やること → 目標 → みんな の順。お金のくわしい表はたたんでおく -->
     <div class="panel">
       <div class="me" id="me"></div>
-      <div class="stat" id="stat"></div>
     </div>
     <div class="panel" id="turnBox"></div>
+    <div class="panel"><b>🎯 秘密の目標</b><div id="goal"></div></div>
     <div class="panel"><b>みんなの人生</b><div class="gmap mapwrap" id="gmap"></div><div class="plist" id="plist" style="margin-top:8px"></div></div>
-    <div class="panel"><b>ステータス</b><div class="life" id="life"></div><div class="stbars" id="stats"></div><b style="display:block;margin-top:8px">サイコロ</b><div class="small" id="mydice"></div></div>
-    <div class="panel"><b>秘密の目標</b><p id="goal"></p><b style="display:block;margin-top:8px">人生カード</b><div class="cards" id="cards"></div></div>
-    <div class="panel"><b>あなたのあゆみ</b><ol class="plog" id="mylog"></ol></div>
+    <details class="panel gfold"><summary><b>💰 お金とくらし（くわしく）</b></summary><div class="stat" id="stat"></div></details>
+    <details class="panel gfold"><summary><b>💪 能力・サイコロ・人生カード</b></summary><div class="life" id="life"></div><div class="stbars" id="stats"></div><b style="display:block;margin-top:8px">サイコロ</b><div class="small" id="mydice"></div><b style="display:block;margin-top:8px">人生カード</b><div class="cards" id="cards"></div></details>
+    <details class="panel gfold"><summary><b>📜 あなたのあゆみ</b></summary><ol class="plog" id="mylog"></ol></details>
   </section>
 
   <section id="vOver" hidden class="col"><div id="overBody"></div></section>
@@ -78,10 +82,10 @@ input.name{width:100%;height:48px;border-radius:12px;border:1px solid var(--line
   <div id="dice" class="dicefx" hidden></div>
   <div id="toast" class="toast" hidden></div>
 </div>
-<script src="data.js?v=18"></script>
-<script src="map.js?v=12"></script>
-<script src="card.js?v=17"></script>
-<script src="fx.js?v=17"></script>
+<script src="data.js?v=27"></script>
+<script src="map.js?v=27"></script>
+<script src="card.js?v=27"></script>
+<script src="fx.js?v=27"></script>
 <script>
 (() => {
 'use strict';
@@ -137,7 +141,8 @@ $('#bJoin').onclick = () => {
 };
 $('#bEdit').onclick = () => view('vJoin');
 function view(id) { ['vJoin', 'vWait', 'vGame', 'vOver', 'vMsg'].forEach(v => $('#' + v).hidden = v !== id); if (id !== 'vGame') $('#evLayer').hidden = true; }
-function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, 2400); }
+let lastFlash = 'init';
+function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => e.hidden = true, Math.max(2400, t.length * 90)); }
 
 /* ─── 受信 ─── */
 function onMsg(m) {
@@ -165,7 +170,7 @@ function renderGame() {
   view('vGame');
   const v = V, me = v.players[v.me], my = v.my;
   if (v.len && JD.BOARD.ver !== v.len) JD.buildBoard(v.len);   // ゲームの長さで盤面が変わる
-  $('#me').innerHTML = `${avHtml(me.img, me.col, me.sex)}<div><b>${esc(me.name)}</b><div class="small">${me.fin ? (me.alive ? `🏁 ${me.life}歳まで生きた` : `🕯️ ${me.life}歳で亡くなった`) : `${me.age}歳`} · ${esc(me.st)}</div></div>`;
+  $('#me').innerHTML = `${avHtml(me.img, me.col, me.sex)}<div><b>${esc(me.name)}</b><div class="small">${me.fin ? (me.alive ? `🏁 ${me.life}歳まで生きた` : `🕯️ ${me.life}歳で亡くなった`) : `${me.age}歳`} · ${esc(me.st)}</div><div class="small">💰 ${fm(me.nw)} · 😊 ${me.happy}${me.pay ? ` · 💴 年収${fm(me.pay)}` : ''}</div></div>${v.party ? `<div class="psc"><b>${Math.round(me.score)}</b><small>暫定点</small></div>` : ''}`;
   $('#stat').innerHTML = [
     ['純資産', fm(me.nw)], ['年収（額面）', fm(my.salary)], ['1年の収入（手取り）', fm(my.inc)], ['1年の支出', fm(my.out)],
     ['現金', fm(my.cash)], ['投資', fm(my.invest) + (my.yearly ? `（年${my.yearly}万積立）` : '')],
@@ -191,10 +196,12 @@ function renderGame() {
   $('#stats').innerHTML = my.stats ? my.stats.map(s => `<span>${s.icon}${s.n}<i style="--v:${s.v * 10}%"></i><b>${s.v}</b></span>`).join('') : '<span class="small">生まれたときに決まります</span>';
   $('#life').innerHTML = (my.life || []).map(x => `<span>${x.icon}${x.n}<b>${esc(x.t)}</b></span>`).join('');
   $('#mydice').innerHTML = my.dice.map(d => `${d.icon} ${esc(d.n)}（${esc(d.d)}）`).join('<br>');
-  $('#goal').innerHTML = !my.goal.n ? 'まだ選んでいません（自分の番に3つから選びます）' : `<b>${esc(my.goal.n)}</b> — ${esc(my.goal.d)}（達成で+15点・今のところ${my.goal.ok ? '✅ 達成' : '未達成'}）`;
+  $('#goal').innerHTML = goalHtml(my.goal, false);
   $('#cards').innerHTML = my.cards.map(c => `<span class="card"><b>${c.icon} ${esc(c.n)}</b><i>${esc(c.d)}</i></span>`).join('') || '<span class="small">カードなし</span>';
   $('#mylog').innerHTML = my.log.slice().reverse().map(x => `<li>${esc(x)}</li>`).join('');
-  // イベント
+  // 選んだ直後の変化（E1）
+  const fk = v.flash ? v.flash.k : 0;
+  if (fk !== lastFlash) { if (lastFlash !== 'init' && v.flash) toast(`${v.flash.name}：${v.flash.t}`); lastFlash = fk; }
   // 演出：手番・サイコロ・順位
   if (v.phase === 'roll') FX.turn(v.round + ':' + v.cur, cur.name, cur.col, cur.img, v.cur === v.me);
   const rk = v.round + ':' + v.cur + ':' + v.dice;

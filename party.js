@@ -27,18 +27,26 @@ function startNodes(p, H) {
     fx: () => styleNode(p, H) };
   return [prof];
 }
-// どんな人生にする？（仕事と、伸びやすい能力が決まる）
+// どんな人生にする？（最初の仕事と、もらえる能力・特典が決まる）
 function styleNode(p, H) {
   const b = st(p, 'brain'), c = st(p, 'charm'), l = st(p, 'looks');
   const job = (list) => pickW(list, x => x[1], H)[0];
-  const set = (edu, j, why) => { H.setEdu(p, edu); H.setJob(p, j); H.album(p, '🧭', why + `（${JOBS[j].n}）`); };
+  const set = (edu, j, why) => { H.setEdu(p, edu); H.setJob(p, j); H.album(p, '🧭', why + `（${JOBS[j].n}）`, 3, 'turn'); };
   return { cat: 'work', icon: '🧭', title: 'どんな人生にする？', src: ['game'], stat: false,
-    text: `ここからはあなたが決める人生。生き方で、最初の仕事と伸びやすい能力が変わります。（頭脳${b}・愛嬌${c}・美貌${l}）`,
+    text: `ここからはあなたが決める人生。生き方で、最初の仕事と、もらえる能力・特典が変わります。（頭脳${b}・愛嬌${c}・美貌${l}）`,
     choice: [
-      { label: '安定して暮らしたい', sub: '会社員・公務員など／幸福 +2', w: 2, go: () => { p.flags.style = 'safe'; set(b >= 6 ? 'univ' : 'high', job([['big', b >= 7 ? 3 : 1], ['gov', 1.5], ['sme', 2], ['nurse', 1]]), '安定した人生を選んだ'); H.happy(p, 2); return goalNode(p, H); } },
-      { label: '好きなことに賭けたい', sub: '起業・ITなど／根性 +1・人生カード1枚', w: 1, go: () => { p.flags.style = 'dream'; set(b >= 6 ? 'univ' : 'art', job([['self', 2], ['it', b >= 6 ? 2 : .5], ['cook', 1], ['beauty', 1], ['star', c + l >= 15 ? .8 : .1]]), '好きなことに賭けた'); statUp(p, 'grit', 1, H); H.drawCard(p); return goalNode(p, H); } },
-      { label: '人とのつながりを増やしたい', sub: '人を支える仕事など／愛嬌 +1・共同企画が成功しやすい', w: 1.5, go: () => { p.flags.style = 'bond'; set('high', job([['care', 1.5], ['nurse', 1], ['sme', 1.5], ['gov', 1]]), 'つながりを大切にする人生を選んだ'); statUp(p, 'charm', 1, H); return goalNode(p, H); } },
+      { label: '安定して暮らしたい', sub: '会社員・公務員など／幸福 +2', w: 2, go: () => { p.flags.style = 'safe'; set(b >= 6 ? 'univ' : 'high', job([['big', b >= 7 ? 3 : 1], ['gov', 1.5], ['sme', 2], ['nurse', 1]]), '安定した人生を選んだ'); H.happy(p, 2); return [jobIntro(p, H), goalNode(p, H)]; } },
+      { label: '好きなことに賭けたい', sub: '起業・ITなど／根性 +1・人生カード1枚', w: 1, go: () => { p.flags.style = 'dream'; set(b >= 6 ? 'univ' : 'art', job([['self', 2], ['it', b >= 6 ? 2 : .5], ['cook', 1], ['beauty', 1], ['star', c + l >= 15 ? .8 : .1]]), '好きなことに賭けた'); statUp(p, 'grit', 1, H); H.drawCard(p); return [jobIntro(p, H), goalNode(p, H)]; } },
+      { label: '人とのつながりを増やしたい', sub: '人を支える仕事など／愛嬌 +1・共同企画が成功しやすい', w: 1.5, go: () => { p.flags.style = 'bond'; set('high', job([['care', 1.5], ['nurse', 1], ['sme', 1.5], ['gov', 1]]), 'つながりを大切にする人生を選んだ'); statUp(p, 'charm', 1, H); return [jobIntro(p, H), goalNode(p, H)]; } },
     ] };
+}
+// 最初の仕事の紹介（F2）：何の仕事に就いたか・年収・この先どうなりやすいか
+function jobIntro(p, H) {
+  const j = JOBS[p.job] || {};
+  const risk = j.self ? '収入は実力と運しだい。大きく当たることも' : j.risk >= .08 ? 'リストラ・倒産がやや起きやすい' : j.risk > 0 ? '大きな波は少なめ' : 'ほぼ安定（リストラなし）';
+  return { cat: 'work', icon: j.icon || '💼', title: `最初の仕事：${j.n || ''}`, src: ['chingin'], info: true, stat: false,
+    text: `${p.name}は${j.n || ''}として働きはじめました。`,
+    mods: [`💴 はじめの年収 約${fm(Math.round(H.salary ? H.salary(p) : j.s || 0))}（住む地域・能力で変わる）`, j.pk ? `📈 ピーク（${j.pkAge}歳ごろ）の年収 約${fm(j.pk)}` : '', `⚖️ ${risk}`, j.ret ? `🎁 退職金の目安 約${fm(j.ret)}` : ''].filter(Boolean) };
 }
 // 秘密の目標：3つの中から1つ選ぶ（ほかの人には見えない）
 function goalNode(p, H) {
@@ -59,27 +67,33 @@ function evCoop(p, H) {
 }
 function invite(p, q, H) {
   return { pid: q.id, cat: 'chance', icon: '📨', title: `${p.name}さんから一日カフェのお誘い`, src: ['game'], stat: false,
-    text: `${p.name}さんが運営、あなたが宣伝の担当。成功すれば二人とも得をします。見送っても損はありません。`,
+    text: `${p.name}さんが運営。あなたの役割を選んでください。成功すれば二人とも得をします。見送っても損はありません。`,
     choice: [
-      { label: '参加する（宣伝担当）', sub: '成功すれば +30万円・幸福 +3', w: 3, go: () => result(p, q, H) },
+      { label: '📣 宣伝重視で参加', sub: `愛嬌${st(q, 'charm')}・見た目${st(q, 'looks')}で勝負。大成功しやすいが、外すと赤字も大きめ`, w: 1.5 + st(q, 'charm') / 5, go: () => result(p, q, H, 'ad') },
+      { label: '🍰 接客重視で参加', sub: `根性${st(q, 'grit')}・愛嬌${st(q, 'charm')}で勝負。大失敗しにくい堅実型`, w: 1.5 + st(q, 'grit') / 5, go: () => result(p, q, H, 'serve') },
       { label: '今回は見送る', sub: '損はなし', w: 1, go: () => { const r = result(p, null, H); r.text = `${q.name}さんは今回は見送り。` + r.text; return r; } },
     ] };
 }
-function result(p, q, H) {
-  // 成功しやすさ：運営（頭脳・根性）＋宣伝（愛嬌）。つながりを選んだ人がいると少し上がる
-  const z = (st(p, 'brain') + st(p, 'grit')) / 2 - 5 + (q ? (st(q, 'charm') - 5) * .8 + 1.5 : -1) + (p.flags.style === 'bond' || (q && q.flags.style === 'bond') ? 1 : 0);
-  const good = Math.max(10, Math.min(70, Math.round(35 + z * 6))), bad = Math.max(8, Math.min(50, Math.round(25 - z * 4)));
+function result(p, q, H, role) {
+  // 成功しやすさ：運営（頭脳・根性）＋相手の役割（宣伝＝愛嬌と見た目／接客＝根性と愛嬌）。つながりを選んだ人がいると少し上がる
+  const qs = !q ? 0 : role === 'serve' ? (st(q, 'grit') + st(q, 'charm')) / 2 : (st(q, 'charm') * 2 + st(q, 'looks')) / 3;
+  const z = (st(p, 'brain') + st(p, 'grit')) / 2 - 5 + (q ? (qs - 5) * .8 + 1.5 : -1) + (p.flags.style === 'bond' || (q && q.flags.style === 'bond') ? 1 : 0);
+  let good = Math.max(10, Math.min(70, Math.round(35 + z * 6))), bad = Math.max(8, Math.min(50, Math.round(25 - z * 4)));
+  if (q && role === 'serve') { good = Math.max(8, good - 8); bad = Math.max(5, Math.round(bad * .55)); }   // 接客：堅実
+  if (q && role === 'ad') { good = Math.min(75, good + 6); bad = Math.min(50, bad + 3); }                   // 宣伝：大きく狙う
+  const roleN = role === 'serve' ? '接客' : '宣伝';
   const mid = 100 - good - bad;
-  const both = (t, icon) => { H.album(p, icon, q ? `${q.name}さんと開いた一日カフェ：${t}` : `ひとりで開いた一日カフェ：${t}`); if (q) H.album(q, icon, `${p.name}さんの一日カフェを手伝った：${t}`); };
+  const both = (t, icon, imp) => { H.album(p, icon, q ? `${q.name}さんと開いた一日カフェ：${t}` : `ひとりで開いた一日カフェ：${t}`, imp, 'people'); if (q) H.album(q, icon, `${p.name}さんの一日カフェを手伝った：${t}`, imp, 'people'); };
   return { pid: p.id, pid2: q ? q.id : null, big: true, cat: 'chance', icon: '☕', title: q ? `${p.name}×${q.name} 一日カフェの結果` : '一日カフェの結果', src: ['game'], img: 'ev/a_shop', stat: false,
-    text: q ? `運営：${p.name}（頭脳${st(p, 'brain')}・根性${st(p, 'grit')}）／宣伝：${q.name}（愛嬌${st(q, 'charm')}）` : `運営も宣伝もひとりで。`,
+    text: q ? `運営：${p.name}（頭脳${st(p, 'brain')}・根性${st(p, 'grit')}）／${roleN}：${q.name}（${role === 'serve' ? `根性${st(q, 'grit')}・愛嬌${st(q, 'charm')}` : `愛嬌${st(q, 'charm')}・見た目${st(q, 'looks')}`}）` : `運営も宣伝もひとりで。`,
+    duo: q ? [{ id: p.id, role: '☕ 運営' }, { id: q.id, role: role === 'serve' ? '🍰 接客' : '📣 宣伝' }] : null,
     out: [
       { p: good, label: '行列ができた！大成功', desc: q ? `${p.name} +${fm(80)}・${q.name} +${fm(30)}・二人とも幸福 +3` : `+${fm(40)}・幸福 +2`, tone: 'good',
-        fx: () => { if (q) { H.money(p, 80, '一日カフェ'); H.money(q, 30, '一日カフェの手伝い'); H.happy(p, 3); H.happy(q, 3); } else { H.money(p, 40, '一日カフェ'); H.happy(p, 2); } both('大成功', '🎉'); } },
+        fx: () => { if (q) { H.money(p, 80, '一日カフェ'); H.money(q, 30, '一日カフェの手伝い'); H.happy(p, 3); H.happy(q, 3); } else { H.money(p, 40, '一日カフェ'); H.happy(p, 2); } both('大成功', '🎉', 4); } },
       { p: mid, label: 'まずまずの売れ行き', desc: q ? `${p.name} +${fm(15)}・二人とも幸福 +1` : `+${fm(5)}`, tone: 'neutral',
         fx: () => { if (q) { H.money(p, 15, '一日カフェ'); H.happy(p, 1); H.happy(q, 1); } else H.money(p, 5, '一日カフェ'); } },
-      { p: bad, label: 'お客さんが来ない…大失敗', desc: `${p.name} -${fm(30)}・幸福 -1` + (q ? `（${q.name}は損なし）` : ''), tone: 'bad',
-        fx: () => { H.money(p, -30, '一日カフェの赤字'); H.happy(p, -1); both('大失敗（いい思い出）', '💦'); } },
+      { p: bad, label: 'お客さんが来ない…大失敗', desc: `${p.name} -${fm(q && role === 'ad' ? 40 : 30)}・幸福 -1` + (q ? `（${q.name}は損なし）` : ''), tone: 'bad',
+        fx: () => { H.money(p, q && role === 'ad' ? -40 : -30, '一日カフェの赤字'); H.happy(p, -1); both('大失敗（いい思い出）', '💦', 2); } },
     ] };
 }
 

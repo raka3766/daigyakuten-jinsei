@@ -7,14 +7,31 @@ function outColors(out) {
   const c = { good: 0, bad: 0, neutral: 0 };
   return out.map(o => { const t = o.tone || 'neutral'; return TONE[t][c[t]++ % 5]; });
 }
+// ルーレットの円盤（区画の色・文字・止まる角度）。カード・全画面の演出・10年のまとめで共通
+function wheelHtml(out, result, spinPos, o = {}) {
+  const cols = outColors(out);
+  const vis = out.map(x => Math.max(x.p > 0 ? 3 : 0, x.p * 3.6));   // 小さすぎる区画も見えるよう最低3度
+  const tot = vis.reduce((a, b) => a + b, 0) || 1;
+  let acc = 0; const segs = vis.map((x, i) => { const a0 = acc / tot * 360; acc += x; return { a0, a1: acc / tot * 360, c: cols[i] }; });
+  let rot = 0;
+  if (result != null && segs[result]) { const sg = segs[result]; rot = 360 * (o.turns || 6) - (sg.a0 + (sg.a1 - sg.a0) * (.3 + .4 * (spinPos || .5))); }
+  const labs = o.labels ? segs.map((sg, i) => sg.a1 - sg.a0 < 22 ? '' : `<b class="wl" style="--a:${((sg.a0 + sg.a1) / 2).toFixed(1)}deg">${esc(String(out[i].label).replace(/[（(].*$/, '').slice(0, 9))}</b>`).join('') : '';
+  const bulbs = o.bulbs ? `<i class="wbulbs">${Array.from({ length: 16 }, (_, k) => `<i style="--a:${k * 22.5}deg"></i>`).join('')}</i>` : '';
+  return `<div class="wheel-w${o.cls ? ' ' + o.cls : ''}" style="${o.delay ? `--dl:${o.delay}s;` : ''}"><div class="ptr">▼</div>${bulbs}<div class="wheel${o.go ? ' go' : ''}" style="background:conic-gradient(${segs.map(sg => `${sg.c} ${sg.a0.toFixed(2)}deg ${sg.a1.toFixed(2)}deg`).join(',')});--rot:${rot}deg;${o.stop ? `transform:rotate(${rot}deg)` : ''}">${labs}</div></div>`;
+}
+window.wheelHtml = wheelHtml;
 function renderNodeCard(v, opt) {
   // opt: {canChoose, canPredict, myPred, canNext, me}
   const pctTxt = p => p >= 10 ? p.toFixed(0) + '%' : p >= 1 ? p.toFixed(1) + '%' : p >= .01 ? p.toFixed(2) + '%' : p.toPrecision(1) + '%';
   const CI = { comeback: 'chance', birth: 'family', edu: 'edu', work: 'work', love: 'love', family: 'family', health: 'health', money: 'money', disaster: 'disaster', decade: 'decade', chance: 'chance', card: 'card', society: 'society', life: 'life', goal: 'life' };
   const ci = CI[v.cat];
-  let h = v.portrait ? `<div class="evban pt"><img src="${esc(v.portrait)}" alt=""></div>` : v.img ? `<div class="evban"><img src="img/${esc(v.img)}.jpg" alt="" onerror="this.parentNode.remove()"></div>` : '';
+  let h = v.portrait ? `<div class="evban pt"><img src="${esc(v.portrait)}" alt=""></div>` : v.img ? `<div class="evban sq" style="--bg:url('img/${esc(v.img)}.jpg')"><img src="img/${esc(v.img)}.jpg" alt="" onerror="this.parentNode.remove()"></div>` : '';
   h += `<div class="evh"><span class="evi">${ci ? `<img src="img/ev_${ci}.jpg" alt="" onerror="this.replaceWith(document.createTextNode('${v.icon || '🎲'}'))">` : (v.icon || '🎲')}</span><div><b class="evt">${esc(v.title)}</b>${v.actor ? `<span class="eva" style="--pc:${v.actor.col}">${esc(v.actor.name)}の運命</span>` : '<span class="eva">全員の運命</span>'}</div></div>`;
   if (v.text) h += `<p class="evx">${esc(v.text)}</p>`;
+  if (v.duo && v.duo.length > 1) h += `<div class="duo">${v.duo.map(d => `<div class="dp" style="--pc:${d.col}">${d.img ? `<img src="${esc(d.img)}" alt="">` : '🙂'}<b>${esc(d.name)}</b><span>${esc(d.role)}</span></div>`).join('<i>×</i>')}</div>`;
+  if (v.wheels && v.wheels.length) {   // 10年のまとめ：裏で決まった結果も、小さなルーレットで順に見せる
+    h += `<div class="mwheels">${v.wheels.map((w, k) => `<div class="mw t-${w.out[w.i] ? w.out[w.i].tone : 'neutral'}">${wheelHtml(w.out, w.i, .5, { go: true, turns: 4, delay: (k * .7).toFixed(1), cls: 'mini' })}<span style="--dl:${(k * .7 + 1.6).toFixed(1)}s"><small>${esc(w.icon || '')} ${esc(w.t)}</small>${esc((w.out[w.i] || {}).label || '')}${(w.out[w.i] || {}).p != null ? `<em>${Math.round(w.out[w.i].p) || '1未満'}%</em>` : ''}</span></div>`).join('')}</div>`;
+  }
   if (v.mods.length) h += `<div class="mods">${v.mods.map(m => `<span>${esc(m)}</span>`).join('')}</div>`;
   if (v.choice) {
     if (v.secret && v.choice.every(c => c.label === '？？？')) h += `<p class="secretnote">🤫 ${esc(v.actor ? v.actor.name : '')}さんが自分の画面でこっそり選んでいます</p>`;
@@ -23,19 +40,7 @@ function renderNodeCard(v, opt) {
   }
   if (v.out) {
     const cols = outColors(v.out);
-    // ルーレット：小さすぎる区画も見えるよう、最低3度を確保
-    const vis = v.out.map(o => Math.max(o.p > 0 ? 3 : 0, o.p * 3.6));
-    const tot = vis.reduce((a, b) => a + b, 0);
-    let acc = 0; const stops = vis.map((x, i) => { const a0 = acc / tot * 360; acc += x; return `${cols[i]} ${a0.toFixed(2)}deg ${(acc / tot * 360).toFixed(2)}deg`; });
-    let rot = 0;
-    if (v.result != null) {
-      let a0 = 0; for (let i = 0; i < v.result; i++) a0 += vis[i] / tot * 360;
-      const w = vis[v.result] / tot * 360;
-      const target = a0 + w * (.3 + .4 * v.spinPos);
-      rot = 360 * 6 - target;
-    }
-    const spinning = v.np === 'spinning';
-    h += `<div class="rl"><div class="wheel-w"><div class="ptr">▼</div><div class="wheel${spinning ? ' go' : ''}" style="background:conic-gradient(${stops.join(',')});--rot:${rot}deg;${v.np === 'result' ? `transform:rotate(${rot}deg)` : ''}"></div></div>
+    h += `<div class="rl">${wheelHtml(v.out, v.result, v.spinPos, { labels: true, bulbs: true, go: v.np === 'spinning', stop: v.np === 'result', cls: v.np === 'spinning' ? 'spin' : '' })}
       <div class="outs">${v.out.map((o, i) => {
         const res = v.np === 'result' && v.result === i, dim = v.np === 'result' && v.result !== i;
         const pr = v.preds.filter(x => x.k === i).map(x => `<i style="--pc:${x.col}" title="${esc(x.name)}">${esc(x.name.slice(0, 1))}</i>`).join('');
@@ -50,6 +55,7 @@ function renderNodeCard(v, opt) {
       const whoOn = opt.who && opt.who.length > 1 ? opt.who.find(w => w.on) : null;
       h += `<p class="predbar">${opt.canPredict ? `🔮 ${whoOn ? esc(whoOn.name) + 'の予想：' : ''}運命を予想せよ！（当たりにくいほど高得点）` : '🔮 みんなが運命を予想中…'} <b class="cd" data-dl="${v.deadline}">${left}</b></p>`;
     }
+    if (v.np === 'result' && v.delta) h += `<p class="delta">📊 ${esc(v.actor ? v.actor.name : '')}：${esc(v.delta)}</p>`;
     if (v.np === 'result' && v.hits.length) h += `<p class="hits">🔮 予想的中!! ${v.hits.map(x => `${esc(x.name)} +${x.pts}点`).join('、')}</p>`;
   }
   if (v.stats) h += `<div class="stbars big">${v.stats.map(s => `<span>${s.icon}${esc(s.n)}<i style="--v:${s.v * 10}%"></i><b>${s.v}</b></span>`).join('')}</div>`;
@@ -58,5 +64,12 @@ function renderNodeCard(v, opt) {
   if (v.src.length) h += `<details class="src"><summary>出典・根拠</summary>${v.src.map(s => `<div>${esc(s.t)}${s.u ? ` <a href="${esc(s.u)}" target="_blank" rel="noopener">リンク</a>` : ''}</div>`).join('')}</details>`;
   return h;
 }
+// 秘密の目標：名前・進み具合のバー・次にできること（F3）。cover=true なら押すまで隠す（みんなで見る画面用）
+function goalHtml(g, cover) {
+  if (!g || !g.n) return '<span class="small">まだ選んでいません（自分の番に3つから選びます）</span>';
+  const body = `<b>${esc(g.n)}</b> — ${esc(g.d)}（達成で+15点）<div class="gprog"><i style="--v:${Math.round((g.r || 0) * 100)}%"></i><span>${g.ok ? '✅ 達成中' : esc(g.prog || '未達成')}</span></div>${g.hint ? `<div class="small">👉 次は：${esc(g.hint)}</div>` : ''}`;
+  return cover ? `<button class="gcover" onclick="this.outerHTML=this.dataset.b" data-b="${esc(body)}">🙈 ほかの人は見ないで（押すと表示）</button>` : body;
+}
+window.goalHtml = goalHtml;
 window.renderNodeCard = renderNodeCard;
 })();
